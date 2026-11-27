@@ -16,14 +16,14 @@ registry: cerit.io/mddash
 dashboard:
   hostname: mddash-edc-dev.dyn.cloud.e-infra.cz
 
-# OIDC provider for JupyterHub authentication
+# OIDC provider for JupyterHub authentication (EGI Check-in - development)
 oidc:
-  authenticator_class: "generic-oauth"
-  oauth_server: "login.e-infra.cz"
-  loginService: "e-INFRA CZ"  # Button label in UI.
-  authorizePath: oidc/authorize
-  tokenPath: oidc/token
-  userdataPath: oidc/userinfo
+  authenticator_class: egiauthenticator
+  oauth_server: aai-dev.egi.eu
+  loginService: "EGI CheckIn Development"  # Button label in UI.
+  authorizePath: auth/realms/egi/protocol/openid-connect/auth
+  tokenPath: auth/realms/egi/protocol/openid-connect/token
+  userdataPath: auth/realms/egi/protocol/openid-connect/userinfo
   usernameKey: preferred_username
   allowAll: true
   scope:
