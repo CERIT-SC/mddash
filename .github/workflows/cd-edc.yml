@@ -1,0 +1,42 @@
+name: CD (EDC dev→prod)
+
+# User-managed canary deploy: every push to master deploys the user's dev
+# (eosc-data-commons-ns) and, only after dev is healthy, the user's edc-prod
+# (eosc-data-commons-ns-prod). Independent of the shared cd.yml (mddash-dev)
+# and release.yml (mddash.cloud prod) pipelines.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-edc
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy-edc-dev:
+    needs: ci
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: edc-dev
+      image-version: edc
+      config-file: config.edc-dev.yaml
+      release-mode: false
+    secrets: inherit
+
+  deploy-edc-prod:
+    needs: deploy-edc-dev
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: edc-prod
+      image-version: edc
+      config-file: config.edc-prod.yaml
+      release-mode: false
+    secrets: inherit
