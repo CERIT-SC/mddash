@@ -7,6 +7,7 @@ The Home page (`/dash`, route `/`) is the landing view after the server starts. 
 Every dashboard page shares the same chrome:
 
 - **Header** (e-INFRA design system):
+  - Left edge: a **☰ hamburger** button ("Show experiments") that opens the experiment drawer (see below).
   - Left: e-INFRA CZ logo and the **"MDDash"** label, both linking back to the Home page.
   - Left, next to the logo: navigation links **"Home"** (dashboard Home at `/`) and **"Get Token"** (`/hub/token` for JupyterHub API tokens).
   - Right: **theme toggle** (Sun/Moon icon) switching light/dark mode, the **username**, and a **"Log out"** button.
@@ -14,6 +15,12 @@ Every dashboard page shares the same chrome:
   - **"Server".** A green dot plus the server's live uptime (ticking every second).
   - **"Storage".** `used / limit` (e.g. `40.8 GB / 100.0 GB`) with a usage bar; shows **"Unavailable"** while usage cannot be measured. This is the only quota display in the dashboard. There are no CPU/memory cards.
   - **"Stop server"** (red outline). Opens a confirmation dialog ("Stop this server? Any unsaved notebook state will be lost…") with **"Keep running"** / **"Stop server"**. Confirming routes to `/hub/home?stop`, where the hub performs the stop and shows its stopping page.
+- **Experiment drawer** (opened with ☰) slides in from the left over the page. Its top row repeats the hamburger and logo in the same spot, so the header appears to stay in place. It contains:
+  - **"New experiment"** (opens the New Experiment page) and a **»/«** button that widens the drawer to show full names or narrows it back. The browser remembers the chosen width; in the narrow drawer, long names are truncated and shown in full on hover.
+  - An **"Active"** folder (open by default) and an **"Archived"** folder (closed by default), each with a count. Experiments are listed newest first.
+  - Each active experiment has a chevron that expands it to its **simulations**; a spinner marks a running simulation. Archived experiments and unfinished imports have no simulations to list, so they show no chevron.
+  - Clicking an experiment opens its wizard; clicking a simulation opens the wizard on that simulation's tab. Following any link closes the drawer, as do ☰, Esc, or a click outside it.
+  - The current experiment (and its folder, even Archived) starts expanded with the open simulation highlighted.
 - Notifications appear as toasts at the top-center of the screen (e.g. `Experiment "…" created`, quota errors). Error toasts show the actionable message sent by the backend when available.
 - There is no footer.
 
