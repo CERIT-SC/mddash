@@ -5,14 +5,45 @@ import { HeaderBrand, SiteHeader } from "@/app/site-header"
 import { ExperimentTree } from "@/features/experiment-tree"
 import { NotebookStatusBar } from "@/features/notebook"
 import { ApiErrorAlert } from "@/shared/ui/api-error-alert"
-import { Content, HeaderContent, HeaderLeft, Sheet, SheetContent, SheetTitle, Toaster } from "@e-infra/design-system"
+import {
+  Button,
+  cn,
+  Content,
+  HeaderContent,
+  HeaderLeft,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  Toaster,
+} from "@e-infra/design-system"
 import { Outlet, useParams, useRouteContext, type ErrorComponentProps } from "@tanstack/react-router"
+import { ChevronsLeft, ChevronsRight } from "lucide-react"
+
+const WIDE_STORAGE_KEY = "explorer-wide"
+
+function readWide(): boolean {
+  try {
+    return localStorage.getItem(WIDE_STORAGE_KEY) === "true"
+  } catch {
+    return false
+  }
+}
 
 export function AppShell() {
   const { config } = useRouteContext({ from: "__root__" })
   const { experimentId } = useParams({ strict: false })
   // The explorer is a jump-to drawer over the page; it closes on navigation.
   const [explorerOpen, setExplorerOpen] = useState(false)
+  // Narrow by default (ends with the logo); widening for full names is remembered per browser.
+  const [wide, setWide] = useState(readWide)
+
+  function toggleWide() {
+    const next = !wide
+    try {
+      localStorage.setItem(WIDE_STORAGE_KEY, String(next))
+    } catch {}
+    setWide(next)
+  }
   return (
     <div className="bg-background text-text min-h-screen">
       <SiteHeader
@@ -35,7 +66,10 @@ export function AppShell() {
             the hamburger takes over Sheet's own close button. */}
         <SheetContent
           side="left"
-          className="gap-0 overflow-y-auto [&>button:last-child]:hidden"
+          className={cn(
+            "gap-0 overflow-x-hidden overflow-y-auto transition-[width] sm:max-w-none [&>button:last-child]:hidden",
+            wide ? "w-[min(28rem,100vw)]" : "w-60"
+          )}
           aria-describedby={undefined}
         >
           <SheetTitle className="sr-only">Experiments</SheetTitle>
@@ -49,7 +83,21 @@ export function AppShell() {
             </HeaderLeft>
           </HeaderContent>
           <div className="px-3 py-4">
-            <ExperimentTree onNavigate={() => setExplorerOpen(false)} />
+            <ExperimentTree
+              onNavigate={() => setExplorerOpen(false)}
+              actions={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0"
+                  onClick={toggleWide}
+                  aria-label={wide ? "Narrow the experiment list" : "Widen the experiment list"}
+                  aria-pressed={wide}
+                >
+                  {wide ? <ChevronsLeft /> : <ChevronsRight />}
+                </Button>
+              }
+            />
           </div>
         </SheetContent>
       </Sheet>

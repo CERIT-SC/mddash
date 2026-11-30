@@ -41,4 +41,13 @@ test("experiment tree: open, expand an experiment, and jump to a simulation", as
   // Reopened, the tree starts at the current simulation.
   await page.getByRole("button", { name: "Show experiments" }).click()
   await expect(drawer.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
+
+  // Widening for full names sticks across reloads.
+  await drawer.getByRole("button", { name: "Widen the experiment list" }).click()
+  await page.reload()
+  await page.getByRole("button", { name: "Show experiments" }).click()
+  await expect(drawer.getByRole("button", { name: "Narrow the experiment list" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
 })
