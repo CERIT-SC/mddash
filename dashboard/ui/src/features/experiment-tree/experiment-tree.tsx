@@ -101,7 +101,7 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
                   <Chevron open={folder.open} />
                 </span>
                 {folder.open ? <FolderOpen aria-hidden="true" size={16} /> : <Folder aria-hidden="true" size={16} />}
-                <span className="flex-1 text-left">{folder.label}</span>
+                <span>{folder.label}</span>
                 <Badge variant="secondary">{folder.experiments.length}</Badge>
               </CollapsibleTrigger>
               <CollapsibleContent>
@@ -135,13 +135,13 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   return (
     <nav aria-label="Experiments" className="space-y-3">
       <div className="flex items-center gap-1">
-        <NavItem asChild className={ROW}>
+        <NavItem asChild className={cn(ROW, "flex-none")}>
           <Link to="/new" onClick={onNavigate}>
             <Plus aria-hidden="true" size={16} className="shrink-0" />
             <span className="truncate">New experiment</span>
           </Link>
         </NavItem>
-        {actions}
+        <div className="ml-auto">{actions}</div>
       </div>
       {body}
     </nav>
