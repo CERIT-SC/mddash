@@ -1,11 +1,11 @@
 import { useState } from "react"
 
 import { ServerStatusBar } from "@/app/server-status-bar"
-import { SiteHeader } from "@/app/site-header"
+import { HeaderBrand, SiteHeader } from "@/app/site-header"
 import { ExperimentTree } from "@/features/experiment-tree"
 import { NotebookStatusBar } from "@/features/notebook"
 import { ApiErrorAlert } from "@/shared/ui/api-error-alert"
-import { Content, Sheet, SheetContent, SheetHeader, SheetTitle, Toaster } from "@e-infra/design-system"
+import { Content, HeaderContent, HeaderLeft, Sheet, SheetContent, SheetTitle, Toaster } from "@e-infra/design-system"
 import { Outlet, useParams, useRouteContext, type ErrorComponentProps } from "@tanstack/react-router"
 
 export function AppShell() {
@@ -31,11 +31,24 @@ export function AppShell() {
         </Content>
       </main>
       <Sheet open={explorerOpen} onOpenChange={setExplorerOpen}>
-        <SheetContent side="left" className="gap-0 overflow-y-auto" aria-describedby={undefined}>
-          <SheetHeader>
-            <SheetTitle>Experiments</SheetTitle>
-          </SheetHeader>
-          <div className="px-3 pb-4">
+        {/* The drawer's top row mirrors the header (same height, edge padding, gap), and
+            the hamburger takes over Sheet's own close button. */}
+        <SheetContent
+          side="left"
+          className="gap-0 overflow-y-auto [&>button:last-child]:hidden"
+          aria-describedby={undefined}
+        >
+          <SheetTitle className="sr-only">Experiments</SheetTitle>
+          <HeaderContent container={false} className="border-border h-16 shrink-0 border-b">
+            <HeaderLeft>
+              <HeaderBrand
+                explorerOpen={explorerOpen}
+                onToggleExplorer={() => setExplorerOpen(false)}
+                onNavigate={() => setExplorerOpen(false)}
+              />
+            </HeaderLeft>
+          </HeaderContent>
+          <div className="px-3 py-4">
             <ExperimentTree onNavigate={() => setExplorerOpen(false)} />
           </div>
         </SheetContent>
