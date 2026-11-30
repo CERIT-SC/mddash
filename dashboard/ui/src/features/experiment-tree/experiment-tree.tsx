@@ -20,6 +20,8 @@ import { ChevronRight, FlaskConical, Folder, FolderOpen, LoaderCircle, Plus, Wav
 type ExperimentTreeProps = {
   /** Called after any link in the tree is followed (the mobile drawer closes on it). */
   onNavigate?: () => void
+  /** Controls placed at the right end of the top row (the drawer's widen toggle). */
+  actions?: ReactNode
 }
 
 /* Every row shares one height and indent step so chevrons line up across levels. */
@@ -44,7 +46,7 @@ function hasSimulations(experiment: Experiment): boolean {
  * its simulations. The current experiment (and its folder) start expanded; the
  * user's own toggles win from then on.
  */
-export function ExperimentTree({ onNavigate }: ExperimentTreeProps) {
+export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   const query = useListExperiments({ query: { retry: false } })
   const { experimentId: currentId } = useParams({ strict: false })
   const { simulation: currentSimulation } = useSearch({ strict: false })
@@ -132,11 +134,15 @@ export function ExperimentTree({ onNavigate }: ExperimentTreeProps) {
 
   return (
     <nav aria-label="Experiments" className="space-y-3">
-      <NavItem asChild className={ROW}>
-        <Link to="/new" onClick={onNavigate}>
-          <Plus aria-hidden="true" size={16} /> New experiment
-        </Link>
-      </NavItem>
+      <div className="flex items-center gap-1">
+        <NavItem asChild className={ROW}>
+          <Link to="/new" onClick={onNavigate}>
+            <Plus aria-hidden="true" size={16} className="shrink-0" />
+            <span className="truncate">New experiment</span>
+          </Link>
+        </NavItem>
+        {actions}
+      </div>
       {body}
     </nav>
   )
