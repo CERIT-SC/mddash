@@ -42,6 +42,11 @@ test("experiment tree: open, expand an experiment, and jump to a simulation", as
   await page.getByRole("button", { name: "Show experiments" }).click()
   await expect(drawer.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
 
+  // Archived experiments have no local files, so they list without simulations.
+  await drawer.getByRole("button", { name: /^Archived/ }).click()
+  await expect(drawer.getByRole("link", { name: "Finished lipid raft study (archived)" })).toBeVisible()
+  await expect(drawer.getByRole("button", { name: /simulations of Finished lipid raft study/ })).toHaveCount(0)
+
   // Widening for full names sticks across reloads.
   await drawer.getByRole("button", { name: "Widen the experiment list" }).click()
   await page.reload()

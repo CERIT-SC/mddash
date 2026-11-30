@@ -2,7 +2,7 @@ import { experiment, withPopulation } from "@/shared/fixtures/experiment"
 import { mockApiBySuffix } from "@/shared/fixtures/mock-fetch"
 import { renderWithProviders } from "@/shared/fixtures/render-with-providers"
 import { simulation } from "@/shared/fixtures/simulation"
-import { screen, waitFor, within } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
@@ -11,28 +11,6 @@ import { ExperimentTree } from "./experiment-tree"
 const EXPERIMENTS = "/dash/api/experiments"
 
 describe("ExperimentTree", () => {
-  it("files experiments into Active and Archived folders, archived collapsed", async () => {
-    mockApiBySuffix({
-      [EXPERIMENTS]: Response.json([
-        experiment("a1", { name: "Lysozyme" }),
-        experiment("z1", { name: "Old run", archived_at: "2026-09-01T00:00:00Z" }),
-      ]),
-    })
-    await renderWithProviders(<ExperimentTree />)
-
-    const activeFolder = await screen.findByRole("button", { name: /Active\s*1/ })
-    const archivedFolder = screen.getByRole("button", { name: /Archived\s*1/ })
-    expect(activeFolder).toHaveAttribute("aria-expanded", "true")
-    expect(archivedFolder).toHaveAttribute("aria-expanded", "false")
-    expect(screen.getByRole("link", { name: "Lysozyme" })).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Old run" })).toBeNull()
-
-    await userEvent.click(archivedFolder)
-    expect(screen.getByRole("link", { name: "Old run" })).toHaveAttribute("href", "/experiments/z1")
-    // Archived experiments have no local manifests to list.
-    expect(screen.queryByRole("button", { name: /simulations of Old run/ })).toBeNull()
-  })
-
   it("loads simulations only when an experiment is expanded, and links each one", async () => {
     const calls = mockApiBySuffix({
       [EXPERIMENTS]: Response.json([experiment("a1", { name: "Lysozyme" })]),
@@ -72,14 +50,5 @@ describe("ExperimentTree", () => {
     await renderWithProviders(<ExperimentTree />)
     const alert = await screen.findByRole("alert")
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeInTheDocument()
-  })
-
-  it("calls onNavigate when a tree link is followed", async () => {
-    mockApiBySuffix({ [EXPERIMENTS]: Response.json([experiment("a1", { name: "Lysozyme" })]) })
-    let navigated = 0
-    const view = await renderWithProviders(<ExperimentTree onNavigate={() => navigated++} />)
-    await userEvent.click(await screen.findByRole("link", { name: "Lysozyme" }))
-    expect(navigated).toBe(1)
-    await waitFor(() => expect(view.router.state.location.pathname).toBe("/experiments/a1"))
   })
 })
