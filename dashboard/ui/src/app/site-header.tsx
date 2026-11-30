@@ -18,15 +18,15 @@ import { LogOut, Menu, Moon, Sun } from "lucide-react"
 
 type SiteHeaderProps = {
   user: string
-  sidebarOpen: boolean
-  onToggleSidebar: () => void
+  explorerOpen: boolean
+  onToggleExplorer: () => void
 }
 
 // Hub routes are the same on every deployment. No runtime configuration is needed.
 const HUB_TOKEN_URL = "/hub/token"
 const LOGOUT_URL = "/hub/logout"
 
-export function SiteHeader({ user, sidebarOpen, onToggleSidebar }: SiteHeaderProps) {
+export function SiteHeader({ user, explorerOpen, onToggleExplorer }: SiteHeaderProps) {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"))
 
   function toggleTheme() {
@@ -45,9 +45,9 @@ export function SiteHeader({ user, sidebarOpen, onToggleSidebar }: SiteHeaderPro
           <Button
             variant="ghost"
             size="icon"
-            onClick={onToggleSidebar}
-            aria-label={sidebarOpen ? "Hide experiments" : "Show experiments"}
-            aria-expanded={sidebarOpen}
+            onClick={onToggleExplorer}
+            aria-label={explorerOpen ? "Hide experiments" : "Show experiments"}
+            aria-expanded={explorerOpen}
           >
             <Menu size={18} />
           </Button>
