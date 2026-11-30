@@ -21,23 +21,24 @@ test("dashboard shell: search, rename, and delete an experiment", async ({ page 
   await expect(page.getByRole("link", { name: "E2E renamed import" })).toHaveCount(0)
 })
 
-test("sidebar tree: open, expand an experiment, and jump to a simulation", async ({ page }) => {
+test("experiment tree: open, expand an experiment, and jump to a simulation", async ({ page }) => {
   await page.goto("./")
   await page.getByRole("button", { name: "Show experiments" }).click()
-  const tree = page.getByRole("navigation", { name: "Experiments" })
+  const drawer = page.getByRole("dialog", { name: "Experiments" })
 
-  await expect(tree.getByRole("button", { name: /^Active/ })).toHaveAttribute("aria-expanded", "true")
-  await tree.getByRole("button", { name: "Show simulations of AMBER villin headpiece folding" }).click()
-  await tree.getByRole("link", { name: "villin_equilibration" }).click()
+  await expect(drawer.getByRole("button", { name: /^Active/ })).toHaveAttribute("aria-expanded", "true")
+  await drawer.getByRole("button", { name: "Show simulations of AMBER villin headpiece folding" }).click()
+  await drawer.getByRole("link", { name: "villin_equilibration" }).click()
 
+  // Following a link closes the drawer and lands on that simulation's tab.
+  await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL(/experiments\/ddddd\?simulation=equilibration$/)
   await expect(page.getByRole("tab", { name: "villin_equilibration", exact: true })).toHaveAttribute(
     "aria-selected",
     "true"
   )
-  await expect(tree.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
 
-  // The docked state is remembered across reloads.
-  await page.reload()
-  await expect(page.getByRole("button", { name: "Hide experiments" })).toBeVisible()
+  // Reopened, the tree starts at the current simulation.
+  await page.getByRole("button", { name: "Show experiments" }).click()
+  await expect(drawer.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
 })
