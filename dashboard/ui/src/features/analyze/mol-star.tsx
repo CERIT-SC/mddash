@@ -26,6 +26,7 @@ export default function MolStar(props: MolStarProps) {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
   const pluginRef = useRef<PluginUIContext | null>(null)
   const rootRef = useRef<Root | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -36,6 +37,7 @@ export default function MolStar(props: MolStarProps) {
     let plugin: PluginUIContext | null = null
     let root: Root | null = null
     let cancelled = false
+    let unsubscribeLayout: (() => void) | undefined
 
     const init = async () => {
       if (!containerRef.current || !isMountedRef.current) return
@@ -80,6 +82,10 @@ export default function MolStar(props: MolStarProps) {
         pluginRef.current = plugin
         rootRef.current = root
 
+        const layout = plugin.layout
+        const subscription = layout.events.updated.subscribe(() => setExpanded(layout.state.isExpanded))
+        unsubscribeLayout = () => subscription.unsubscribe()
+
         if (structureUrl && coordsUrl) {
           await loadStructureWithCoordinates(plugin, {
             structureUrl,
@@ -113,6 +119,8 @@ export default function MolStar(props: MolStarProps) {
     return () => {
       cancelled = true
       isMountedRef.current = false
+      unsubscribeLayout?.()
+      setExpanded(false)
       if (pluginRef.current) {
         pluginRef.current.dispose()
         pluginRef.current = null
@@ -125,8 +133,10 @@ export default function MolStar(props: MolStarProps) {
   }, [structureUrl, structureFormat, coordsUrl, coordsFormat])
 
   return (
-    // zIndex above the sticky site header (z-50) so molstar's expanded viewport covers it.
-    <div style={{ width, height, position: "relative", zIndex: 60 }}>
+    // Only while expanded: zIndex above the sticky site header (z-50) so molstar's
+    // fullscreen viewport covers it. Collapsed, it must stay under overlays such as
+    // the experiment drawer (also z-50).
+    <div style={{ width, height, position: "relative", zIndex: expanded ? 60 : undefined }}>
       {loading && (
         <div
           style={{
