@@ -16,15 +16,47 @@ import {
 import { Link } from "@tanstack/react-router"
 import { LogOut, Menu, Moon, Sun } from "lucide-react"
 
-type SiteHeaderProps = {
-  user: string
+type ExplorerToggleProps = {
   explorerOpen: boolean
   onToggleExplorer: () => void
+}
+
+type SiteHeaderProps = ExplorerToggleProps & {
+  user: string
 }
 
 // Hub routes are the same on every deployment. No runtime configuration is needed.
 const HUB_TOKEN_URL = "/hub/token"
 const LOGOUT_URL = "/hub/logout"
+
+/**
+ * Hamburger and logo. The explorer drawer renders the same pair in the same spot,
+ * so opening it reads as the page sliding under a header that stays put.
+ */
+export function HeaderBrand({
+  explorerOpen,
+  onToggleExplorer,
+  onNavigate,
+}: ExplorerToggleProps & { onNavigate?: () => void }) {
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onToggleExplorer}
+        aria-label={explorerOpen ? "Hide experiments" : "Show experiments"}
+        aria-expanded={explorerOpen}
+      >
+        <Menu size={18} />
+      </Button>
+      <Link to="/" aria-label="MDDash home" onClick={onNavigate} className="flex items-center gap-3 no-underline">
+        <img src={purpleLogo} alt="" className="h-7 w-auto dark:hidden" />
+        <img src={whiteLogo} alt="" className="hidden h-7 w-auto dark:block" />
+        <span className="text-text-muted text-sm">MDDash</span>
+      </Link>
+    </>
+  )
+}
 
 export function SiteHeader({ user, explorerOpen, onToggleExplorer }: SiteHeaderProps) {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"))
@@ -40,22 +72,10 @@ export function SiteHeader({ user, explorerOpen, onToggleExplorer }: SiteHeaderP
   }
   return (
     <Header>
-      <HeaderContent>
+      {/* Full width: the brand sits at the left edge, where the explorer drawer repeats it. */}
+      <HeaderContent container={false} className="w-full">
         <HeaderLeft>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleExplorer}
-            aria-label={explorerOpen ? "Hide experiments" : "Show experiments"}
-            aria-expanded={explorerOpen}
-          >
-            <Menu size={18} />
-          </Button>
-          <Link to="/" aria-label="MDDash home" className="flex items-center gap-3 no-underline">
-            <img src={purpleLogo} alt="" className="h-7 w-auto dark:hidden" />
-            <img src={whiteLogo} alt="" className="hidden h-7 w-auto dark:block" />
-            <span className="text-text-muted text-sm">MDDash</span>
-          </Link>
+          <HeaderBrand explorerOpen={explorerOpen} onToggleExplorer={onToggleExplorer} />
           <NavigationMenu className="ml-4 hidden md:flex">
             <NavigationMenuList>
               <NavigationMenuItem>
