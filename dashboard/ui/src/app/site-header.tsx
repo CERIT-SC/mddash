@@ -14,17 +14,19 @@ import {
   NavigationMenuList,
 } from "@e-infra/design-system"
 import { Link } from "@tanstack/react-router"
-import { LogOut, Moon, Sun } from "lucide-react"
+import { LogOut, Menu, Moon, Sun } from "lucide-react"
 
 type SiteHeaderProps = {
   user: string
+  explorerOpen: boolean
+  onToggleExplorer: () => void
 }
 
 // Hub routes are the same on every deployment. No runtime configuration is needed.
 const HUB_TOKEN_URL = "/hub/token"
 const LOGOUT_URL = "/hub/logout"
 
-export function SiteHeader({ user }: SiteHeaderProps) {
+export function SiteHeader({ user, explorerOpen, onToggleExplorer }: SiteHeaderProps) {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"))
 
   function toggleTheme() {
@@ -38,8 +40,19 @@ export function SiteHeader({ user }: SiteHeaderProps) {
   }
   return (
     <Header>
-      <HeaderContent>
+      {/* Full width, so the hamburger sits right above the sidebar it opens. */}
+      <HeaderContent container={false} className="w-full">
         <HeaderLeft>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleExplorer}
+            aria-label={explorerOpen ? "Hide experiments" : "Show experiments"}
+            aria-expanded={explorerOpen}
+            aria-controls="experiment-sidebar"
+          >
+            <Menu size={18} />
+          </Button>
           <Link to="/" aria-label="MDDash home" className="flex items-center gap-3 no-underline">
             <img src={purpleLogo} alt="" className="h-7 w-auto dark:hidden" />
             <img src={whiteLogo} alt="" className="hidden h-7 w-auto dark:block" />

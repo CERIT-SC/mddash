@@ -1,16 +1,61 @@
+import { useEffect, useState } from "react"
+
 import { ServerStatusBar } from "@/app/server-status-bar"
 import { SiteHeader } from "@/app/site-header"
+import { ExperimentTree } from "@/features/experiment-tree"
 import { NotebookStatusBar } from "@/features/notebook"
 import { ApiErrorAlert } from "@/shared/ui/api-error-alert"
-import { Content, Toaster } from "@e-infra/design-system"
+import { cn, Content, ScrollArea, Sidebar, SidebarContent, Toaster } from "@e-infra/design-system"
 import { Outlet, useParams, useRouteContext, type ErrorComponentProps } from "@tanstack/react-router"
 
 export function AppShell() {
   const { config } = useRouteContext({ from: "__root__" })
   const { experimentId } = useParams({ strict: false })
+  const [explorerOpen, setExplorerOpen] = useState(false)
+
+  useEffect(() => {
+    if (!explorerOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExplorerOpen(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [explorerOpen])
+
   return (
     <div className="bg-background text-text min-h-screen">
-      <SiteHeader user={config.user} />
+      <SiteHeader
+        user={config.user}
+        explorerOpen={explorerOpen}
+        onToggleExplorer={() => setExplorerOpen((open) => !open)}
+      />
+      {/* Fixed rather than the DS's sticky, so it floats over the page instead of pushing it
+          aside; and off-canvas when closed at every width (the DS keeps it shown from lg). Its
+          prebuilt transition-transform doesn't cover Tailwind v4's translate property. */}
+      <Sidebar
+        id="experiment-sidebar"
+        aria-hidden={!explorerOpen}
+        inert={!explorerOpen}
+        className={cn(
+          "fixed left-0 transition-[translate] lg:fixed",
+          explorerOpen ? "translate-x-0" : "-translate-x-full lg:-translate-x-full"
+        )}
+      >
+        <SidebarContent>
+          {/* Radix's `display: table` content wrapper grows to the longest name and defeats truncation. */}
+          <ScrollArea className="h-full pr-2.5 [&_[data-slot=scroll-area-viewport]>div]:block!">
+            <ExperimentTree onNavigate={() => setExplorerOpen(false)} />
+          </ScrollArea>
+        </SidebarContent>
+      </Sidebar>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "fixed inset-0 top-16 z-30 bg-black/15 transition-opacity duration-300",
+          explorerOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+        onClick={() => setExplorerOpen(false)}
+      />
       <main>
         {/* Attached to the header like the mock; kept out of Content's padding.
             Experiment pages swap in the notebook controller. Server controls don't belong there. */}
