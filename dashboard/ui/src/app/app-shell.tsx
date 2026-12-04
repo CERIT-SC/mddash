@@ -65,7 +65,9 @@ export function AppShell() {
           wide && "w-[min(28rem,100vw)]"
         )}
       >
-        <SidebarContent>
+        {/* Reserve the scrollbar's width up front: on classic (non-overlay) scrollbars, expanding
+            a node past the bottom would otherwise squeeze and re-truncate every row. */}
+        <SidebarContent className="[scrollbar-width:thin] [scrollbar-gutter:stable]">
           <ExperimentTree
             onNavigate={() => setExplorerOpen(false)}
             actions={
