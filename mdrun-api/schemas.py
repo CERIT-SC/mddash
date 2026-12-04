@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+from config import DEFAULT_TARGET, TARGETS
 from enums import AmberBinary, DeviceType, EwaldPreset
 from marshmallow import Schema, ValidationError, fields, post_load, validate
 
@@ -24,6 +25,7 @@ class GmxJobCreateRequestSchema(Schema):
     extra_args = fields.Str(load_default="")
     owner = fields.Str(load_default=None, allow_none=True)
     owner_namespace = fields.Str(load_default=None, allow_none=True)
+    target = fields.Str(load_default=DEFAULT_TARGET, validate=validate.OneOf(sorted(TARGETS)))
 
     @post_load
     def _convert_enums(self, data: dict, **_kwargs: object) -> dict:
@@ -47,6 +49,7 @@ class AmberJobCreateRequestSchema(Schema):
     extra_args = fields.Str(load_default="")
     owner = fields.Str(load_default=None, allow_none=True)
     owner_namespace = fields.Str(load_default=None, allow_none=True)
+    target = fields.Str(load_default=DEFAULT_TARGET, validate=validate.OneOf(sorted(TARGETS)))
 
     @post_load
     def _convert_enums(self, data: dict, **_kwargs: object) -> dict:
