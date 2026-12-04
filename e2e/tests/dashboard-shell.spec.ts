@@ -24,14 +24,14 @@ test("dashboard shell: search, rename, and delete an experiment", async ({ page 
 test("experiment tree: open, expand an experiment, and jump to a simulation", async ({ page }) => {
   await page.goto("./")
   await page.getByRole("button", { name: "Show experiments" }).click()
-  const drawer = page.getByRole("navigation", { name: "Experiments" })
+  const sidebar = page.getByRole("navigation", { name: "Experiments" })
 
-  await expect(drawer.getByRole("button", { name: /^Active/ })).toHaveAttribute("aria-expanded", "true")
-  await drawer.getByRole("button", { name: "Show simulations of AMBER villin headpiece folding" }).click()
-  await drawer.getByRole("link", { name: "villin_equilibration" }).click()
+  await expect(sidebar.getByRole("button", { name: /^Active/ })).toHaveAttribute("aria-expanded", "true")
+  await sidebar.getByRole("button", { name: "Show simulations of AMBER villin headpiece folding" }).click()
+  await sidebar.getByRole("link", { name: "villin_equilibration" }).click()
 
   // Following a link closes the sidebar and lands on that simulation's tab.
-  await expect(drawer).toHaveCount(0)
+  await expect(sidebar).toHaveCount(0)
   await expect(page).toHaveURL(/experiments\/ddddd\?simulation=equilibration$/)
   await expect(page.getByRole("tab", { name: "villin_equilibration", exact: true })).toHaveAttribute(
     "aria-selected",
@@ -40,19 +40,10 @@ test("experiment tree: open, expand an experiment, and jump to a simulation", as
 
   // Reopened, the tree starts at the current simulation.
   await page.getByRole("button", { name: "Show experiments" }).click()
-  await expect(drawer.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
+  await expect(sidebar.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
 
   // Archived experiments have no local files, so they list without simulations.
-  await drawer.getByRole("button", { name: /^Archived/ }).click()
-  await expect(drawer.getByRole("link", { name: "Finished lipid raft study (archived)" })).toBeVisible()
-  await expect(drawer.getByRole("button", { name: /simulations of Finished lipid raft study/ })).toHaveCount(0)
-
-  // Widening for full names sticks across reloads.
-  await drawer.getByRole("button", { name: "Widen the experiment list" }).click()
-  await page.reload()
-  await page.getByRole("button", { name: "Show experiments" }).click()
-  await expect(drawer.getByRole("button", { name: "Narrow the experiment list" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  )
+  await sidebar.getByRole("button", { name: /^Archived/ }).click()
+  await expect(sidebar.getByRole("link", { name: "Finished lipid raft study (archived)" })).toBeVisible()
+  await expect(sidebar.getByRole("button", { name: /simulations of Finished lipid raft study/ })).toHaveCount(0)
 })

@@ -16,7 +16,7 @@ Every dashboard page shares the same chrome:
   - **"Storage".** `used / limit` (e.g. `40.8 GB / 100.0 GB`) with a usage bar; shows **"Unavailable"** while usage cannot be measured. This is the only quota display in the dashboard. There are no CPU/memory cards.
   - **"Stop server"** (red outline). Opens a confirmation dialog ("Stop this server? Any unsaved notebook state will be lost…") with **"Keep running"** / **"Stop server"**. Confirming routes to `/hub/home?stop`, where the hub performs the stop and shows its stopping page.
 - **Experiment sidebar** (opened with ☰) slides in from the left below the header, over the page, which is dimmed meanwhile. It contains:
-  - **"New experiment"** (opens the New Experiment page) and a **»/«** button that widens the sidebar to show full names or narrows it back. The browser remembers the chosen width; in the narrow sidebar, long names are truncated and shown in full on hover.
+  - **"New experiment"** (opens the New Experiment page). Long names are truncated and shown in full on hover.
   - An **"Active"** group (open by default) and an **"Archived"** group (closed by default), each with its count in the title. Experiments are listed newest first.
   - Each active experiment has a chevron that expands it to its **simulations**; a spinner marks a running simulation. Archived experiments and unfinished imports have no simulations to list, so they show no chevron.
   - Clicking an experiment opens its wizard; clicking a simulation opens the wizard on that simulation's tab. Following any link closes the sidebar, as do ☰, Esc, or a click on the dimmed page.
