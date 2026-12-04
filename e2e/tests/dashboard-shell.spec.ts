@@ -24,13 +24,13 @@ test("dashboard shell: search, rename, and delete an experiment", async ({ page 
 test("experiment tree: open, expand an experiment, and jump to a simulation", async ({ page }) => {
   await page.goto("./")
   await page.getByRole("button", { name: "Show experiments" }).click()
-  const drawer = page.getByRole("dialog", { name: "Experiments" })
+  const drawer = page.getByRole("navigation", { name: "Experiments" })
 
   await expect(drawer.getByRole("button", { name: /^Active/ })).toHaveAttribute("aria-expanded", "true")
   await drawer.getByRole("button", { name: "Show simulations of AMBER villin headpiece folding" }).click()
   await drawer.getByRole("link", { name: "villin_equilibration" }).click()
 
-  // Following a link closes the drawer and lands on that simulation's tab.
+  // Following a link closes the sidebar and lands on that simulation's tab.
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL(/experiments\/ddddd\?simulation=equilibration$/)
   await expect(page.getByRole("tab", { name: "villin_equilibration", exact: true })).toHaveAttribute(
