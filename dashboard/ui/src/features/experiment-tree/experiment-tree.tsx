@@ -5,17 +5,17 @@ import type { Experiment } from "@/api/generated/models"
 import { simulationParam } from "@/features/simulation"
 import { populationReady } from "@/shared/population-state"
 import {
-  Badge,
   Button,
   cn,
   Collapsible,
   CollapsibleContent,
+  CollapsibleGroup,
   CollapsibleTrigger,
   NavItem,
   Skeleton,
 } from "@e-infra/design-system"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
-import { ChevronRight, FlaskConical, Folder, FolderOpen, LoaderCircle, Plus, Waves } from "lucide-react"
+import { ChevronRight, FlaskConical, LoaderCircle, Plus, Waves } from "lucide-react"
 
 type ExperimentTreeProps = {
   /** Called after any link in the tree is followed (the mobile drawer closes on it). */
@@ -42,15 +42,14 @@ function hasSimulations(experiment: Experiment): boolean {
 }
 
 /**
- * Sidebar explorer: experiments in Active/Archived folders, each expandable to
- * its simulations. The current experiment (and its folder) start expanded; the
- * user's own toggles win from then on.
+ * Sidebar explorer: experiments in the DS's collapsible Active/Archived groups,
+ * each expandable to its simulations. The current experiment (and its group)
+ * start expanded; the user's own toggles win from then on.
  */
 export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   const query = useListExperiments({ query: { retry: false } })
   const { experimentId: currentId } = useParams({ strict: false })
   const { simulation: currentSimulation } = useSearch({ strict: false })
-  const [folderOverrides, setFolderOverrides] = useState<Record<string, boolean>>({})
   const [experimentOverrides, setExperimentOverrides] = useState<Record<string, boolean>>({})
 
   const experiments = query.data?.status === 200 ? [...query.data.data].sort(byNewest) : undefined
@@ -58,17 +57,14 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   const archived = experiments?.filter((experiment) => experiment.archived_at !== null) ?? []
   const current = experiments?.find((experiment) => experiment.id === currentId)
 
-  const folderOpen = (key: string, containsCurrent: boolean, fallback: boolean) =>
-    folderOverrides[key] ?? (containsCurrent || fallback)
-  const setFolderOpen = (key: string) => (open: boolean) => setFolderOverrides((prev) => ({ ...prev, [key]: open }))
-
   const folders = [
-    { key: "active", label: "Active", experiments: active, open: folderOpen("active", false, true) },
+    { key: "active", label: "Active", experiments: active, defaultOpen: true },
+    // Content mounts with the data, so an archived current experiment opens its folder.
     {
       key: "archived",
       label: "Archived",
       experiments: archived,
-      open: folderOpen("archived", current !== undefined && current.archived_at !== null, false),
+      defaultOpen: current !== undefined && current.archived_at !== null,
     },
   ]
 
@@ -92,43 +88,36 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
     )
   } else {
     body = (
-      <ul className="space-y-1">
+      <div className="-mx-3">
         {folders.map((folder) => (
-          <li key={folder.key}>
-            <Collapsible open={folder.open} onOpenChange={setFolderOpen(folder.key)}>
-              <CollapsibleTrigger className="hover:bg-secondary/70 flex w-full items-center gap-2 rounded-md px-1 py-1 text-sm font-semibold">
-                <span className={cn(CHEVRON_SLOT, "flex items-center justify-center")}>
-                  <Chevron open={folder.open} />
-                </span>
-                {folder.open ? <FolderOpen aria-hidden="true" size={16} /> : <Folder aria-hidden="true" size={16} />}
-                <span>{folder.label}</span>
-                <Badge variant="secondary">{folder.experiments.length}</Badge>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                {folder.experiments.length === 0 ? (
-                  <p className="text-text-muted py-1 pl-9 text-sm">
-                    {folder.key === "active" ? "No experiments yet." : "Nothing archived."}
-                  </p>
-                ) : (
-                  <ul className="pl-4">
-                    {folder.experiments.map((experiment) => (
-                      <ExperimentNode
-                        key={experiment.id}
-                        experiment={experiment}
-                        open={experimentOverrides[experiment.id] ?? experiment.id === currentId}
-                        onOpenChange={(open) => setExperimentOverrides((prev) => ({ ...prev, [experiment.id]: open }))}
-                        isCurrent={experiment.id === currentId}
-                        currentSimulation={currentSimulation}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          </li>
+          <CollapsibleGroup
+            key={folder.key}
+            title={`${folder.label} (${folder.experiments.length})`}
+            defaultOpen={folder.defaultOpen}
+            className="py-1 text-sm"
+          >
+            {folder.experiments.length === 0 ? (
+              <p className="text-text-muted py-1 pl-2">
+                {folder.key === "active" ? "No experiments yet." : "Nothing archived."}
+              </p>
+            ) : (
+              <ul>
+                {folder.experiments.map((experiment) => (
+                  <ExperimentNode
+                    key={experiment.id}
+                    experiment={experiment}
+                    open={experimentOverrides[experiment.id] ?? experiment.id === currentId}
+                    onOpenChange={(open) => setExperimentOverrides((prev) => ({ ...prev, [experiment.id]: open }))}
+                    isCurrent={experiment.id === currentId}
+                    currentSimulation={currentSimulation}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </ul>
+            )}
+          </CollapsibleGroup>
         ))}
-      </ul>
+      </div>
     )
   }
 

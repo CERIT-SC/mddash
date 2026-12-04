@@ -9,11 +9,13 @@ import {
   Button,
   cn,
   Content,
-  HeaderContent,
   HeaderLeft,
   Sheet,
   SheetContent,
   SheetTitle,
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
   Toaster,
 } from "@e-infra/design-system"
 import { Outlet, useParams, useRouteContext, type ErrorComponentProps } from "@tanstack/react-router"
@@ -34,7 +36,7 @@ export function AppShell() {
   const { experimentId } = useParams({ strict: false })
   // The explorer is a jump-to drawer over the page; it closes on navigation.
   const [explorerOpen, setExplorerOpen] = useState(false)
-  // Narrow by default (ends with the logo); widening for full names is remembered per browser.
+  // Narrow by default (the DS sidebar width, just past the logo); widening for full names is remembered per browser.
   const [wide, setWide] = useState(readWide)
 
   function toggleWide() {
@@ -62,43 +64,46 @@ export function AppShell() {
         </Content>
       </main>
       <Sheet open={explorerOpen} onOpenChange={setExplorerOpen}>
-        {/* The drawer's top row mirrors the header (same height, edge padding, gap), and
-            the hamburger takes over Sheet's own close button. */}
+        {/* Sheet supplies the overlay behaviour (dimmed page, Esc, focus trap). The sidebar's top
+            row mirrors the header, and the hamburger takes over Sheet's own close button. */}
         <SheetContent
           side="left"
           className={cn(
-            "gap-0 overflow-x-hidden overflow-y-auto transition-[width] sm:max-w-none [&>button:last-child]:hidden",
-            wide ? "w-[min(28rem,100vw)]" : "w-60"
+            "gap-0 overflow-hidden transition-[width] sm:max-w-none [&>button:last-child]:hidden",
+            wide ? "w-[min(28rem,100vw)]" : "w-64"
           )}
           aria-describedby={undefined}
         >
           <SheetTitle className="sr-only">Experiments</SheetTitle>
-          <HeaderContent container={false} className="border-border h-16 shrink-0 border-b">
-            <HeaderLeft>
-              <HeaderBrand
-                explorerOpen={explorerOpen}
-                onToggleExplorer={() => setExplorerOpen(false)}
+          {/* The DS sidebar, unpinned from its docked layout (sticky, below the header) to fill the drawer. */}
+          <Sidebar className="static h-full w-full gap-0 border-r-0 p-0 lg:static">
+            <SidebarHeader className="h-16 shrink-0 flex-row items-center gap-0 px-4 py-0">
+              <HeaderLeft>
+                <HeaderBrand
+                  explorerOpen={explorerOpen}
+                  onToggleExplorer={() => setExplorerOpen(false)}
+                  onNavigate={() => setExplorerOpen(false)}
+                />
+              </HeaderLeft>
+            </SidebarHeader>
+            <SidebarContent className="px-3 py-3">
+              <ExperimentTree
                 onNavigate={() => setExplorerOpen(false)}
+                actions={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="shrink-0"
+                    onClick={toggleWide}
+                    aria-label={wide ? "Narrow the experiment list" : "Widen the experiment list"}
+                    aria-pressed={wide}
+                  >
+                    {wide ? <ChevronsLeft /> : <ChevronsRight />}
+                  </Button>
+                }
               />
-            </HeaderLeft>
-          </HeaderContent>
-          <div className="px-3 py-4">
-            <ExperimentTree
-              onNavigate={() => setExplorerOpen(false)}
-              actions={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0"
-                  onClick={toggleWide}
-                  aria-label={wide ? "Narrow the experiment list" : "Widen the experiment list"}
-                  aria-pressed={wide}
-                >
-                  {wide ? <ChevronsLeft /> : <ChevronsRight />}
-                </Button>
-              }
-            />
-          </div>
+            </SidebarContent>
+          </Sidebar>
         </SheetContent>
       </Sheet>
       <Toaster position="top-center" richColors />
