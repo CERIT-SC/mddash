@@ -82,11 +82,12 @@ export function AppShell() {
           />
         </SidebarContent>
       </Sidebar>
-      {/* Dims the page under the open sidebar (the header stays live) and closes it on click. */}
+      {/* A light scrim under the open sidebar (the header stays live): marks the page as
+          inactive and closes the sidebar on click. */}
       {explorerOpen && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 top-16 z-30 bg-black/50"
+          className="fixed inset-0 top-16 z-30 bg-black/15"
           onClick={() => setExplorerOpen(false)}
         />
       )}

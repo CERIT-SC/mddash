@@ -88,13 +88,13 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
     )
   } else {
     body = (
-      <div className="-mx-3">
+      <div>
         {folders.map((folder) => (
           <CollapsibleGroup
             key={folder.key}
             title={`${folder.label} (${folder.experiments.length})`}
             defaultOpen={folder.defaultOpen}
-            className="py-1 text-sm"
+            className="px-0 py-1 text-sm"
           >
             {folder.experiments.length === 0 ? (
               <p className="text-text-muted py-1 pl-2">
