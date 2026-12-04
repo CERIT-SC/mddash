@@ -5,7 +5,7 @@ import { SiteHeader } from "@/app/site-header"
 import { ExperimentTree } from "@/features/experiment-tree"
 import { NotebookStatusBar } from "@/features/notebook"
 import { ApiErrorAlert } from "@/shared/ui/api-error-alert"
-import { Button, cn, Content, Sidebar, SidebarContent, Toaster } from "@e-infra/design-system"
+import { Button, cn, Content, ScrollArea, Sidebar, SidebarContent, Toaster } from "@e-infra/design-system"
 import { Outlet, useParams, useRouteContext, type ErrorComponentProps } from "@tanstack/react-router"
 import { ChevronsLeft, ChevronsRight } from "lucide-react"
 
@@ -65,33 +65,28 @@ export function AppShell() {
           wide && "w-[min(28rem,100vw)]"
         )}
       >
-        {/* Reserve the scrollbar's width up front: on classic (non-overlay) scrollbars, expanding
-            a node past the bottom would otherwise squeeze and re-truncate every row. Chromium gets a
-            slim arrowless thumb (setting the standard scrollbar-width there would bring back the
-            native arrows and disable these styles); Firefox, without ::-webkit-scrollbar, gets thin. */}
-        <SidebarContent
-          className={cn(
-            "[scrollbar-gutter:stable] supports-[-moz-appearance:none]:[scrollbar-width:thin]",
-            "[&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent",
-            "[&::-webkit-scrollbar-thumb]:bg-text-muted/40 [&::-webkit-scrollbar-thumb]:rounded-full",
-            "[&::-webkit-scrollbar-thumb:hover]:bg-text-muted/70"
-          )}
-        >
-          <ExperimentTree
-            onNavigate={() => setExplorerOpen(false)}
-            actions={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0"
-                onClick={toggleWide}
-                aria-label={wide ? "Narrow the experiment list" : "Widen the experiment list"}
-                aria-pressed={wide}
-              >
-                {wide ? <ChevronsLeft /> : <ChevronsRight />}
-              </Button>
-            }
-          />
+        {/* DS ScrollArea: its own overlay scrollbar on every browser (no native arrows, and rows
+            don't shift when it appears); the right padding keeps the thumb off the row ends.
+            Radix sizes its content wrapper as an inline `display: table`, which grows to the
+            longest name and defeats truncation; as a block it keeps the viewport's width. */}
+        <SidebarContent>
+          <ScrollArea className="h-full pr-2.5 [&_[data-slot=scroll-area-viewport]>div]:block!">
+            <ExperimentTree
+              onNavigate={() => setExplorerOpen(false)}
+              actions={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0"
+                  onClick={toggleWide}
+                  aria-label={wide ? "Narrow the experiment list" : "Widen the experiment list"}
+                  aria-pressed={wide}
+                >
+                  {wide ? <ChevronsLeft /> : <ChevronsRight />}
+                </Button>
+              }
+            />
+          </ScrollArea>
         </SidebarContent>
       </Sidebar>
       {/* A light scrim under the open sidebar (the header stays live): marks the page as
