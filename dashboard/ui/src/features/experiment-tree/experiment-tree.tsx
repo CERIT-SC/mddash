@@ -22,7 +22,6 @@ import { ChevronRight, FlaskConical, LoaderCircle, Plus, Waves } from "lucide-re
 
 type ExperimentTreeProps = {
   onNavigate?: () => void
-  actions?: ReactNode
 }
 
 const ROW = "min-w-0 flex-1 gap-2 px-2 py-1 text-sm no-underline"
@@ -42,7 +41,7 @@ function hasSimulations(experiment: Experiment): boolean {
 }
 
 /** The current experiment (and its group) start expanded; the user's own toggles win from then on. */
-export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
+export function ExperimentTree({ onNavigate }: ExperimentTreeProps) {
   const query = useListExperiments({ query: { retry: false } })
   const { experimentId: currentId } = useParams({ strict: false })
   const { simulation: currentSimulation } = useSearch({ strict: false })
@@ -112,15 +111,12 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
 
   return (
     <nav aria-label="Experiments" className="space-y-3">
-      <div className="flex items-center gap-1">
-        <NavItem asChild className={cn(ROW, "flex-none")}>
-          <Link to="/new" onClick={onNavigate}>
-            <Plus aria-hidden="true" size={16} className="shrink-0" />
-            <span className="truncate">New experiment</span>
-          </Link>
-        </NavItem>
-        <div className="ml-auto">{actions}</div>
-      </div>
+      <NavItem asChild className={cn(ROW, "w-fit")}>
+        <Link to="/new" onClick={onNavigate}>
+          <Plus aria-hidden="true" size={16} className="shrink-0" />
+          <span className="truncate">New experiment</span>
+        </Link>
+      </NavItem>
       {body}
     </nav>
   )

@@ -5,25 +5,13 @@ import { SiteHeader } from "@/app/site-header"
 import { ExperimentTree } from "@/features/experiment-tree"
 import { NotebookStatusBar } from "@/features/notebook"
 import { ApiErrorAlert } from "@/shared/ui/api-error-alert"
-import { Button, cn, Content, ScrollArea, Sidebar, SidebarContent, Toaster } from "@e-infra/design-system"
+import { cn, Content, ScrollArea, Sidebar, SidebarContent, Toaster } from "@e-infra/design-system"
 import { Outlet, useParams, useRouteContext, type ErrorComponentProps } from "@tanstack/react-router"
-import { ChevronsLeft, ChevronsRight } from "lucide-react"
-
-const WIDE_STORAGE_KEY = "explorer-wide"
-
-function readWide(): boolean {
-  try {
-    return localStorage.getItem(WIDE_STORAGE_KEY) === "true"
-  } catch {
-    return false
-  }
-}
 
 export function AppShell() {
   const { config } = useRouteContext({ from: "__root__" })
   const { experimentId } = useParams({ strict: false })
   const [explorerOpen, setExplorerOpen] = useState(false)
-  const [wide, setWide] = useState(readWide)
 
   useEffect(() => {
     if (!explorerOpen) return
@@ -33,14 +21,6 @@ export function AppShell() {
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
   }, [explorerOpen])
-
-  function toggleWide() {
-    const next = !wide
-    try {
-      localStorage.setItem(WIDE_STORAGE_KEY, String(next))
-    } catch {}
-    setWide(next)
-  }
 
   return (
     <div className="bg-background text-text min-h-screen">
@@ -58,28 +38,13 @@ export function AppShell() {
         inert={!explorerOpen}
         className={cn(
           "fixed left-0 transition-[translate] lg:fixed",
-          explorerOpen ? "translate-x-0" : "-translate-x-full lg:-translate-x-full",
-          wide && "w-[min(28rem,100vw)]"
+          explorerOpen ? "translate-x-0" : "-translate-x-full lg:-translate-x-full"
         )}
       >
         <SidebarContent>
           {/* Radix's `display: table` content wrapper grows to the longest name and defeats truncation. */}
           <ScrollArea className="h-full pr-2.5 [&_[data-slot=scroll-area-viewport]>div]:block!">
-            <ExperimentTree
-              onNavigate={() => setExplorerOpen(false)}
-              actions={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0"
-                  onClick={toggleWide}
-                  aria-label={wide ? "Narrow the experiment list" : "Widen the experiment list"}
-                  aria-pressed={wide}
-                >
-                  {wide ? <ChevronsLeft /> : <ChevronsRight />}
-                </Button>
-              }
-            />
+            <ExperimentTree onNavigate={() => setExplorerOpen(false)} />
           </ScrollArea>
         </SidebarContent>
       </Sidebar>
