@@ -27,9 +27,6 @@ type ExperimentTreeProps = {
 
 const ROW = "min-w-0 flex-1 gap-2 px-2 py-1 text-sm no-underline"
 const CHEVRON_SLOT = "size-6 shrink-0"
-// Shared by the hover prefetch and the expanded branch, so expanding right after a hover
-// (or hovering again) reuses the prefetched list instead of refetching it.
-const SIMULATIONS_STALE_MS = 30_000
 
 function Chevron({ open }: { open: boolean }) {
   return <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform", open && "rotate-90")} />
@@ -148,13 +145,13 @@ function ExperimentNode({
 }: ExperimentNodeProps) {
   const queryClient = useQueryClient()
   const expandable = hasSimulations(experiment)
-  // Listing simulations walks the experiment directory server-side (#212), so start it on
-  // hover or focus; by the click it has usually landed.
+  // Listing simulations walks the experiment directory server-side (#212), so the first hover
+  // or focus starts it; once anything is cached, expanding shows it and refetches.
   const prefetch = () => {
     if (open) return
     void queryClient.prefetchQuery({
       ...getListSimulationsQueryOptions(experiment.id, { query: { retry: false } }),
-      staleTime: SIMULATIONS_STALE_MS,
+      staleTime: Infinity,
     })
   }
   const link = (
@@ -221,7 +218,7 @@ type SimulationBranchProps = {
 
 function SimulationBranch({ experimentId, isCurrent, currentSimulation, onNavigate }: SimulationBranchProps) {
   // Same query key as the wizard, so its polling and invalidations keep the tree fresh.
-  const query = useListSimulations(experimentId, { query: { retry: false, staleTime: SIMULATIONS_STALE_MS } })
+  const query = useListSimulations(experimentId, { query: { retry: false } })
   const simulations = query.data?.status === 200 ? query.data.data : undefined
   const selected = currentSimulation === undefined ? undefined : simulationParam(currentSimulation)
   const indent = "pl-12"
