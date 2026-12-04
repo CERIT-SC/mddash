@@ -1,0 +1,55 @@
+name: interLink E2E
+
+on:
+  pull_request:
+    paths:
+      - "mdrun-api/**"
+      - "helm/charts/mdrun-api/**"
+      - "interlink-e2e/**"
+      - ".github/workflows/interlink-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  interlink-e2e:
+    name: MDRun on an interLink virtual kubelet
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Install Helm
+        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+      - name: Enable unprivileged user namespaces (required by Apptainer)
+        run: sudo sysctl -w kernel.unprivileged_userns_clone=1
+      - name: Set up k3s, Slurm, interLink and MDRun
+        run: bash interlink-e2e/setup.sh
+      - name: Run the tests
+        run: bash interlink-e2e/run.sh
+      - name: Collect logs and clean up
+        if: always()
+        run: bash interlink-e2e/cleanup.sh
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: interlink-e2e-logs
+          # Credentials in these logs belong to the throwaway cluster and S3 of this run.
+          path: |
+            /tmp/mddash-interlink-e2e/logs/
+            /tmp/mddash-interlink-e2e/interlink/
+            !/tmp/mddash-interlink-e2e/interlink/vk
+            !/tmp/mddash-interlink-e2e/interlink/vk-kubeconfig.yaml
+          retention-days: 7
+          if-no-files-found: ignore

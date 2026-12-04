@@ -14,6 +14,16 @@ from flask.testing import FlaskClient
 from models import MdrunJob
 from sqlalchemy.orm import Session
 
+_GMX_PAYLOAD = {
+    "experiment_id": "exp123",
+    "tpr_name": "simulation.tpr",
+    "bucket_name": "test-bucket",
+    "pme": "auto",
+    "nb": "auto",
+    "np": 1,
+    "ntomp": 4,
+}
+
 
 class TestHealthEndpoint:
     """Tests for health check endpoints."""
@@ -114,6 +124,20 @@ class TestCreateGmxJob:
         # Verify extra_args was passed
         call_kwargs = mock_k8s_client["create_gromacs_job"].call_args.kwargs
         assert call_kwargs["extra_args"] == "-nsteps 1000"
+
+    def test_create_job_defaults_to_local_target(self, client: FlaskClient, mock_k8s_client: dict[str, Any]) -> None:
+        """A request without target schedules on the default (local) target."""
+        response = client.post("/api/jobs/gmx", json=_GMX_PAYLOAD)
+
+        assert response.status_code == HTTPStatus.CREATED
+        assert mock_k8s_client["create_gromacs_job"].call_args.kwargs["placement"].name == "local"
+
+    def test_create_job_rejects_unknown_target(self, client: FlaskClient, mock_k8s_client: dict[str, Any]) -> None:
+        """An unconfigured target is a validation error, never a free-form scheduling choice."""
+        response = client.post("/api/jobs/gmx", json={**_GMX_PAYLOAD, "target": "nowhere"})
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        mock_k8s_client["create_gromacs_job"].assert_not_called()
 
     def test_create_job_missing_required_fields(self, client: FlaskClient) -> None:
         """Should return error for missing required fields."""

@@ -9,7 +9,8 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from config import AMBER_IMAGE, GMX_IMAGE, GPU_PRODUCT, GPU_TYPE, S3_ACCESS_KEY, S3_ENDPOINT, S3_SECRET_KEY
+import outputs
+from config import AMBER_IMAGE, GMX_IMAGE, GPU_TYPE, S3_ACCESS_KEY, S3_ENDPOINT, S3_SECRET_KEY
 from enums import JobStatus
 from kubernetes import client, config
 from kubernetes.client.rest import ApiException
@@ -17,6 +18,7 @@ from urllib3.exceptions import HTTPError
 
 if TYPE_CHECKING:
     from kubernetes.client import V1Job, V1Pod
+    from placement import Placement
 
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,7 @@ core_v1 = client.CoreV1Api()
 batch_v1 = client.BatchV1Api()
 
 _S3_SYNC_IMAGE = "rclone/rclone:1.74.4"
+_S3_REMOTE = "s3remote:"
 _SHARED_VOLUME_NAME = "shared-data"
 # Grace period for stop deletions: mdrun needs time to write its final checkpoint
 # and the s3-sync sidecar to upload it before the pod is torn down.
@@ -292,9 +295,18 @@ def _volume_mount(path: str = "/data") -> dict[str, str]:
     return {"name": _SHARED_VOLUME_NAME, "mountPath": path}
 
 
+def _sim_log_name(name: str) -> str:
+    return f"{name}.out"
+
+
+def _tee_redirect(name: str) -> str:
+    """Send the sim's stdout/stderr to the console and to <job>.out/.err in the working dir."""
+    return f" > >(tee {_q(_sim_log_name(name))}) 2> >(tee {_q(f'{name}.err')} >&2)"
+
+
 def _sim_sync_remote(bucket_name: str, experiment_id: str, primary_file: str) -> str:
     sim_rel = Path(primary_file).parent.as_posix()
-    base = f"s3remote:{bucket_name}/{experiment_id}/"
+    base = f"{_S3_REMOTE}{bucket_name}/{experiment_id}/"
     return f"{base}{sim_rel}/" if sim_rel != "." else base
 
 
@@ -313,6 +325,7 @@ def _build_job_manifest(
     engine: str,
     owner: str | None,
     owner_namespace: str | None,
+    placement: "Placement",
     sim_env: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     s3_init = _s3_init_command(exp_dir, remote)
@@ -320,21 +333,32 @@ def _build_job_manifest(
     vol_mount = _volume_mount()
     rclone_env = _rclone_env()
     labels, annotations = _owner_metadata(engine, owner, owner_namespace)
-    annotations_field = {"annotations": annotations} if annotations else {}
+    # Pod-level: interLink plugins read their annotations (e.g. slurm-job.vk.io/flags) from the pod.
+    pod_annotations = {**placement.pod_annotations, **annotations}
+    # The sim log lands next to the other outputs: its presence on S3 proves the run happened.
+    output_marker = sync_remote.removeprefix(_S3_REMOTE) + _sim_log_name(name)
 
     return {
         "apiVersion": "batch/v1",
         "kind": "Job",
-        "metadata": {"name": name, "namespace": ns, "labels": {"app": name, **labels}, **annotations_field},
+        "metadata": {
+            "name": name,
+            "namespace": ns,
+            "labels": {"app": name, **labels},
+            "annotations": {**annotations, outputs.OUTPUT_MARKER_ANNOTATION: output_marker},
+        },
         "spec": {
             "backoffLimit": 0,
             "ttlSecondsAfterFinished": 3600,
             "template": {
-                "metadata": {"labels": {"job": name, **labels}, **annotations_field},
+                "metadata": {
+                    "labels": {"job": name, **labels},
+                    **({"annotations": pod_annotations} if pod_annotations else {}),
+                },
                 "spec": {
                     "restartPolicy": "Never",
                     "securityContext": {"fsGroup": 1000},
-                    **({"nodeSelector": {"nvidia.com/gpu.product": GPU_PRODUCT}} if use_gpu and GPU_PRODUCT else {}),
+                    **placement.pod_scheduling(use_gpu=use_gpu),
                     "initContainers": [
                         {
                             "name": "s3-init",
@@ -351,7 +375,8 @@ def _build_job_manifest(
                             "image": sim_image,
                             "imagePullPolicy": "Always",
                             "workingDir": working_dir,
-                            "command": ["bash", "-c", sim_command],
+                            # Not every runtime honors workingDir (the interLink Slurm plugin ignores it).
+                            "command": ["bash", "-c", f"cd {_q(working_dir)} || exit 1\n{sim_command}"],
                             "securityContext": _SECURITY_CONTEXT,
                             "env": sim_env or [],
                             "resources": sim_resources,
@@ -417,7 +442,7 @@ def _amber_command(
     extra_part = f" {extra_args}" if extra_args else ""
     performance = _amber_performance(mdout_name)
     patch_step = _mdin_patch_command(mdin_name, ewald)
-    tee_redirect = f" > >(tee {_q(f'{name}.out')}) 2> >(tee {_q(f'{name}.err')} >&2)"
+    tee_redirect = _tee_redirect(name)
 
     if binary == "pmemd.cuda":
         command = "\n".join([
@@ -450,6 +475,7 @@ def create_gromacs_job(
     nb: str,
     pme: str,
     extra_args: str,
+    placement: "Placement",
     owner: str | None = None,
     owner_namespace: str | None = None,
 ) -> None:
@@ -492,7 +518,8 @@ def create_gromacs_job(
                 _q(deffnm_arg),
             ])
             + extra_part
-            + f" > >(tee {_q(f'{name}.out')}) 2> >(tee {_q(f'{name}.err')} >&2) &"
+            + _tee_redirect(name)
+            + " &"
         ),
         _sim_guard_block("gmx"),
     ])
@@ -511,6 +538,7 @@ def create_gromacs_job(
         engine="gmx",
         owner=owner,
         owner_namespace=owner_namespace,
+        placement=placement,
         sim_env=[
             {"name": "OMP_NUM_THREADS", "value": str(ntomp)},
             {"name": "TZ", "value": "UTC"},
@@ -518,7 +546,7 @@ def create_gromacs_job(
     )
 
     batch_v1.create_namespaced_job(namespace=ns, body=manifest)
-    logger.info(f"Created GROMACS job {name} in namespace {ns}")
+    logger.info(f"Created GROMACS job {name} in namespace {ns} on target {placement.name}")
 
 
 def _amber_restart_prefix(mdin_name: str, inpcrd_name: str, output_prefix: str) -> str:
@@ -541,6 +569,7 @@ def create_amber_job(
     ntomp: int,
     ewald: str,
     extra_args: str,
+    placement: "Placement",
     owner: str | None = None,
     owner_namespace: str | None = None,
 ) -> None:
@@ -588,6 +617,7 @@ def create_amber_job(
         engine="amber",
         owner=owner,
         owner_namespace=owner_namespace,
+        placement=placement,
         sim_env=[
             {"name": "OMP_NUM_THREADS", "value": str(ntomp)},
             {"name": "TZ", "value": "UTC"},
@@ -595,7 +625,7 @@ def create_amber_job(
     )
 
     batch_v1.create_namespaced_job(namespace=ns, body=manifest)
-    logger.info(f"Created AMBER job {name} in namespace {ns}")
+    logger.info(f"Created AMBER job {name} in namespace {ns} on target {placement.name}")
 
 
 def delete_job(ns: str, name: str, grace_period_seconds: int = 5) -> None:
@@ -785,6 +815,9 @@ def get_job_status(ns: str, name: str) -> JobStatus:
     """
     Get the current status of a Kubernetes job.
 
+    A job K8s reports as succeeded is FINISHED only if its output marker is on S3;
+    a definitively missing marker means the run never happened (see ``outputs``) and maps to ERROR.
+
     Args:
         ns: Kubernetes namespace containing the job.
         name: Name of the job to check.
@@ -797,32 +830,52 @@ def get_job_status(ns: str, name: str) -> JobStatus:
     """
     try:
         job = cast("V1Job", batch_v1.read_namespaced_job(name=name, namespace=ns))
-
-        if job.status and job.status.conditions:
-            for condition in job.status.conditions:
-                if condition.type == "Complete" and condition.status == "True":
-                    return JobStatus.FINISHED
-                if condition.type == "Failed" and condition.status == "True":
-                    return JobStatus.ERROR
-
-        if job.status and job.status.succeeded and job.status.succeeded > 0:
-            return JobStatus.FINISHED
-        if job.status and job.status.failed and job.status.failed > 0:
-            return JobStatus.ERROR
-        if job.status and job.status.active and job.status.active > 0:
-            # active > 0 means K8s created a pod, but it may still be pulling image or scheduling.
-            # Check pod phase to distinguish PENDING (unscheduled/image-pull) from actual RUNNING.
-            try:
-                pods = core_v1.list_namespaced_pod(namespace=ns, label_selector=f"job-name={name}", limit=1)
-                if pods.items:
-                    return _POD_PHASE_STATUS.get(pods.items[0].status.phase, JobStatus.PENDING)
-            except ApiException:
-                pass
-            # Pod phase is unknown, so fall back to RUNNING since the job is active.
-            return JobStatus.RUNNING
-        return JobStatus.PENDING
-
     except ApiException as e:
         if e.status == HTTPStatus.NOT_FOUND:
             return JobStatus.UNKNOWN
         raise
+
+    status = _k8s_job_status(job, ns=ns, name=name)
+    if status == JobStatus.FINISHED and _outputs_missing(job):
+        return JobStatus.ERROR
+    return status
+
+
+def _k8s_job_status(job: "V1Job", ns: str, name: str) -> JobStatus:
+    if job.status and job.status.conditions:
+        for condition in job.status.conditions:
+            if condition.type == "Complete" and condition.status == "True":
+                return JobStatus.FINISHED
+            if condition.type == "Failed" and condition.status == "True":
+                return JobStatus.ERROR
+
+    if job.status and job.status.succeeded and job.status.succeeded > 0:
+        return JobStatus.FINISHED
+    if job.status and job.status.failed and job.status.failed > 0:
+        return JobStatus.ERROR
+    if job.status and job.status.active and job.status.active > 0:
+        # active > 0 means K8s created a pod, but it may still be pulling image or scheduling.
+        # Check pod phase to distinguish PENDING (unscheduled/image-pull) from actual RUNNING.
+        try:
+            pods = core_v1.list_namespaced_pod(namespace=ns, label_selector=f"job-name={name}", limit=1)
+            if pods.items:
+                return _POD_PHASE_STATUS.get(pods.items[0].status.phase, JobStatus.PENDING)
+        except ApiException:
+            pass
+        # Pod phase is unknown, so fall back to RUNNING since the job is active.
+        return JobStatus.RUNNING
+    return JobStatus.PENDING
+
+
+def _outputs_missing(job: "V1Job") -> bool:
+    """Report whether S3 definitively lacks the job's output marker (jobs without one are trusted)."""
+    annotations = (job.metadata.annotations if job.metadata else None) or {}
+    marker = annotations.get(outputs.OUTPUT_MARKER_ANNOTATION)
+    if not marker or outputs.marker_exists(marker) is not False:
+        return False
+    logger.warning(
+        "Job %s succeeded but s3://%s is missing: the run never reached S3, marking it as error",
+        job.metadata.name if job.metadata else "?",
+        marker,
+    )
+    return True

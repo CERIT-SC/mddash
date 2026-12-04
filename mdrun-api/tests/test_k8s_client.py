@@ -19,8 +19,11 @@ import pytest
 from enums import JobStatus
 from k8s_client import MeasuredUsage
 from kubernetes.client.rest import ApiException
+from placement import Placement
 from pytest_mock import MockerFixture
 from urllib3.exceptions import ProtocolError
+
+_LOCAL = Placement(name="local")
 
 
 def _sim_command(manifest: dict[str, Any]) -> str:
@@ -68,11 +71,14 @@ class TestGromacsManifest:
             nb="gpu",
             pme="gpu",
             extra_args="",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
 
         assert _working_dir(manifest) == "/data/exp123/production"
+        # The command enters the directory itself: interLink's Slurm plugin ignores workingDir.
+        assert _sim_command(manifest).startswith("cd /data/exp123/production || exit 1\n")
         # deffnm is the basename only (relative to the working directory)
         assert "-deffnm md" in _sim_command(manifest)
         assert "-deffnm production/md" not in _sim_command(manifest)
@@ -94,6 +100,7 @@ class TestGromacsManifest:
             nb="gpu",
             pme="gpu",
             extra_args="",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
@@ -124,6 +131,7 @@ class TestGromacsManifest:
             nb="cpu",
             pme="cpu",
             extra_args="",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
@@ -152,6 +160,7 @@ class TestSimGuardAndSyncTraps:
             nb="gpu",
             pme="gpu",
             extra_args="",
+            placement=_LOCAL,
         )
         command = _sim_command(_manifest(batch_v1))
 
@@ -178,6 +187,7 @@ class TestSimGuardAndSyncTraps:
             ntomp=4,
             ewald="default",
             extra_args="",
+            placement=_LOCAL,
         )
         command = _sim_command(_manifest(batch_v1))
 
@@ -201,6 +211,7 @@ class TestSimGuardAndSyncTraps:
             ntomp=2,
             ewald="default",
             extra_args="",
+            placement=_LOCAL,
         )
         command = _sim_command(_manifest(batch_v1))
 
@@ -220,6 +231,7 @@ class TestSimGuardAndSyncTraps:
             nb="gpu",
             pme="gpu",
             extra_args="",
+            placement=_LOCAL,
         )
         sync = _s3_sync_command(_manifest(batch_v1))
 
@@ -269,11 +281,10 @@ class TestDeleteJobGrace:
 
 
 class TestGpuNodeSelector:
-    """GPU jobs pin to the configured GPU product; CPU jobs schedule anywhere."""
+    """GPU jobs pin to the target's GPU product; CPU jobs schedule anywhere."""
 
-    def _create_gmx(self, mocker: MockerFixture, *, gpu_product: str, nb: str, pme: str) -> dict[str, Any]:
+    def _pod_spec(self, mocker: MockerFixture, *, placement: Placement, nb: str, pme: str) -> dict[str, Any]:
         mocker.patch.object(k8s_client, "GPU_TYPE", "nvidia.com/gpu")
-        mocker.patch.object(k8s_client, "GPU_PRODUCT", gpu_product)
         batch_v1 = _create(mocker)
         k8s_client.create_gromacs_job(
             ns="ns",
@@ -286,20 +297,89 @@ class TestGpuNodeSelector:
             nb=nb,
             pme=pme,
             extra_args="",
+            placement=placement,
         )
-        return _manifest(batch_v1)
+        return _manifest(batch_v1)["spec"]["template"]["spec"]
 
     def test_gpu_job_pins_to_configured_gpu_product(self, mocker: MockerFixture) -> None:
-        pod_spec = self._create_gmx(mocker, gpu_product="NVIDIA-A40", nb="gpu", pme="cpu")["spec"]["template"]["spec"]
+        placement = Placement(name="local", gpu_product="NVIDIA-A40")
+        pod_spec = self._pod_spec(mocker, placement=placement, nb="gpu", pme="cpu")
         assert pod_spec["nodeSelector"] == {"nvidia.com/gpu.product": "NVIDIA-A40"}
 
     def test_cpu_job_has_no_node_selector(self, mocker: MockerFixture) -> None:
-        pod_spec = self._create_gmx(mocker, gpu_product="NVIDIA-A40", nb="cpu", pme="cpu")["spec"]["template"]["spec"]
+        placement = Placement(name="local", gpu_product="NVIDIA-A40")
+        pod_spec = self._pod_spec(mocker, placement=placement, nb="cpu", pme="cpu")
         assert "nodeSelector" not in pod_spec
 
     def test_gpu_job_without_configured_product_has_no_node_selector(self, mocker: MockerFixture) -> None:
-        pod_spec = self._create_gmx(mocker, gpu_product="", nb="gpu", pme="cpu")["spec"]["template"]["spec"]
+        pod_spec = self._pod_spec(mocker, placement=_LOCAL, nb="gpu", pme="cpu")
         assert "nodeSelector" not in pod_spec
+
+
+class TestPlacement:
+    """A non-local target (e.g. an interLink virtual kubelet) adds its selector, tolerations and annotations."""
+
+    _VK = Placement(
+        name="hpc",
+        gpu_product="NVIDIA-A40",
+        node_selector={"virtual-node.interlink/type": "virtual-kubelet"},
+        tolerations=[{"key": "virtual-node.interlink/no-schedule", "operator": "Exists"}],
+        pod_annotations={"slurm-job.vk.io/flags": "--partition=gpu"},
+    )
+
+    def _template(self, mocker: MockerFixture, *, binary: str) -> dict[str, Any]:
+        batch_v1 = _create(mocker)
+        k8s_client.create_amber_job(
+            ns="ns",
+            bucket_name="bucket",
+            name="mdrun-job",
+            experiment_id="exp123",
+            prmtop_name="v.prmtop",
+            inpcrd_name="v.rst7",
+            mdin_name="prod.mdin",
+            binary=binary,
+            np=1,
+            ntomp=1,
+            ewald="optimized",
+            extra_args="",
+            placement=self._VK,
+        )
+        return _manifest(batch_v1)["spec"]["template"]
+
+    def test_gpu_job_combines_target_selector_with_gpu_product(self, mocker: MockerFixture) -> None:
+        pod_spec = self._template(mocker, binary="pmemd.cuda")["spec"]
+        assert pod_spec["nodeSelector"] == {
+            "virtual-node.interlink/type": "virtual-kubelet",
+            "nvidia.com/gpu.product": "NVIDIA-A40",
+        }
+        assert pod_spec["tolerations"] == [{"key": "virtual-node.interlink/no-schedule", "operator": "Exists"}]
+
+    def test_cpu_job_keeps_target_selector(self, mocker: MockerFixture) -> None:
+        pod_spec = self._template(mocker, binary="pmemd.MPI")["spec"]
+        assert pod_spec["nodeSelector"] == {"virtual-node.interlink/type": "virtual-kubelet"}
+
+    def test_annotations_go_on_the_pod_template(self, mocker: MockerFixture) -> None:
+        template = self._template(mocker, binary="pmemd.MPI")
+        assert template["metadata"]["annotations"] == {"slurm-job.vk.io/flags": "--partition=gpu"}
+
+    def test_local_target_adds_no_tolerations_or_annotations(self, mocker: MockerFixture) -> None:
+        batch_v1 = _create(mocker)
+        k8s_client.create_gromacs_job(
+            ns="ns",
+            bucket_name="bucket",
+            name="mdrun-job",
+            experiment_id="exp123",
+            deffnm="md",
+            np=1,
+            ntomp=2,
+            nb="cpu",
+            pme="cpu",
+            extra_args="",
+            placement=_LOCAL,
+        )
+        template = _manifest(batch_v1)["spec"]["template"]
+        assert "annotations" not in template["metadata"]
+        assert "tolerations" not in template["spec"]
 
 
 class TestAmberManifest:
@@ -322,6 +402,7 @@ class TestAmberManifest:
             ntomp=4,
             ewald="default",
             extra_args="",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
@@ -357,6 +438,7 @@ class TestAmberManifest:
             ntomp=4,
             ewald="default",
             extra_args="",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
@@ -383,6 +465,7 @@ class TestAmberManifest:
             ntomp=1,
             ewald="optimized",
             extra_args="",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
@@ -406,12 +489,14 @@ def _stub_status(
     failed: int | None = None,
     pod_phase: str | None = "Running",
     pod_error: Exception | None = None,
+    annotations: dict[str, str] | None = None,
 ) -> MagicMock:
     """Patch the K8s clients for one get_job_status call; returns the core_v1 mock."""
     batch_v1 = mocker.patch.object(k8s_client, "batch_v1")
     core_v1 = mocker.patch.object(k8s_client, "core_v1")
 
     job = MagicMock()
+    job.metadata.annotations = annotations
     job.status.conditions = conditions
     job.status.active = active
     job.status.succeeded = succeeded
@@ -504,6 +589,7 @@ class TestSimulationResources:
             nb="gpu",
             pme="cpu",
             extra_args="",
+            placement=_LOCAL,
         )
 
         quantities = {"cpu": "16", "memory": "8Gi", "nvidia.com/gpu": "1"}
@@ -527,6 +613,7 @@ class TestSimulationResources:
             ntomp=2,
             ewald="default",
             extra_args="",
+            placement=_LOCAL,
         )
 
         quantities = {"cpu": "8", "memory": "16Gi", "nvidia.com/gpu": "0"}
@@ -553,6 +640,7 @@ class TestOwnerMetadata:
             extra_args="",
             owner="alice@example.org",
             owner_namespace="mddash-user-alice-ns",
+            placement=_LOCAL,
         )
 
         manifest = _manifest(batch_v1)
@@ -564,7 +652,11 @@ class TestOwnerMetadata:
         }
         assert job_meta["labels"] == {"app": "mdrun-job", **owner_labels}
         assert pod_meta["labels"] == {"job": "mdrun-job", **owner_labels}
-        assert job_meta["annotations"] == pod_meta["annotations"] == {"mddash.io/user": "alice@example.org"}
+        assert pod_meta["annotations"] == {"mddash.io/user": "alice@example.org"}
+        assert job_meta["annotations"] == {
+            "mddash.io/user": "alice@example.org",
+            "mddash.io/output-marker": "bucket/exp123/mdrun-job.out",
+        }
 
     def test_unattributed_job_has_no_user_metadata(self, mocker: MockerFixture) -> None:
         batch_v1 = _create(mocker)
@@ -582,6 +674,7 @@ class TestOwnerMetadata:
             ntomp=4,
             ewald="default",
             extra_args="",
+            placement=_LOCAL,
         )
 
         pod_meta = _manifest(batch_v1)["spec"]["template"]["metadata"]
@@ -965,14 +1058,50 @@ def test_parse_usage_line_keeps_numbers_in_range_and_warns_about_the_rest(
     "create",
     [
         lambda: k8s_client.create_gromacs_job(
-            "ns", "bucket", "mdrun-job", "exp", "md", 2, 4, nb="gpu", pme="cpu", extra_args="-maxh 1"
+            "ns",
+            "bucket",
+            "mdrun-job",
+            "exp",
+            "md",
+            2,
+            4,
+            nb="gpu",
+            pme="cpu",
+            extra_args="-maxh 1",
+            placement=_LOCAL,
         ),
-        lambda: k8s_client.create_gromacs_job("ns", "bucket", "mdrun-job", "exp", "md", 2, 4, "cpu", "cpu", ""),
-        lambda: k8s_client.create_amber_job(
-            "ns", "bucket", "mdrun-job", "exp", "s.prmtop", "s.rst7", "md.mdin", "pmemd.cuda", 1, 4, "default", ""
+        lambda: k8s_client.create_gromacs_job(
+            "ns", "bucket", "mdrun-job", "exp", "md", 2, 4, "cpu", "cpu", "", placement=_LOCAL
         ),
         lambda: k8s_client.create_amber_job(
-            "ns", "bucket", "mdrun-job", "exp", "s.prmtop", "s.rst7", "md.mdin", "pmemd.MPI", 2, 2, "optimized", ""
+            "ns",
+            "bucket",
+            "mdrun-job",
+            "exp",
+            "s.prmtop",
+            "s.rst7",
+            "md.mdin",
+            "pmemd.cuda",
+            1,
+            4,
+            "default",
+            "",
+            placement=_LOCAL,
+        ),
+        lambda: k8s_client.create_amber_job(
+            "ns",
+            "bucket",
+            "mdrun-job",
+            "exp",
+            "s.prmtop",
+            "s.rst7",
+            "md.mdin",
+            "pmemd.MPI",
+            2,
+            2,
+            "optimized",
+            "",
+            placement=_LOCAL,
         ),
     ],
     ids=["gmx-gpu", "gmx-cpu", "amber-cuda", "amber-mpi"],
@@ -984,3 +1113,104 @@ def test_job_command_is_valid_bash(mocker: MockerFixture, create: Any) -> None:
     result = subprocess.run(["bash", "-n", "-c", _sim_command(_manifest(batch_v1))], capture_output=True, check=False)
 
     assert result.returncode == 0, result.stderr
+
+
+_MARKER = {"mddash.io/output-marker": "bucket/exp123/mdrun-job.out"}
+
+
+class TestOutputMarker:
+    """Jobs record where their sim log lands on S3."""
+
+    def test_gromacs_marker_points_at_the_tpr_directory(self, mocker: MockerFixture) -> None:
+        """The marker follows the s3-sync remote: bucket, experiment, TPR directory, <job>.out."""
+        batch_v1 = _create(mocker)
+        k8s_client.create_gromacs_job(
+            ns="ns",
+            bucket_name="bucket",
+            name="mdrun-job",
+            experiment_id="exp123",
+            deffnm="production/md",
+            np=1,
+            ntomp=1,
+            nb="cpu",
+            pme="cpu",
+            extra_args="",
+            placement=_LOCAL,
+        )
+
+        annotations = _manifest(batch_v1)["metadata"]["annotations"]
+        assert annotations["mddash.io/output-marker"] == "bucket/exp123/production/mdrun-job.out"
+
+    def test_amber_marker_at_experiment_root(self, mocker: MockerFixture) -> None:
+        """A top-level mdin syncs to the experiment root, and so does the marker."""
+        batch_v1 = _create(mocker)
+        k8s_client.create_amber_job(
+            ns="ns",
+            bucket_name="bucket",
+            name="mdrun-job",
+            experiment_id="exp123",
+            prmtop_name="sys.prmtop",
+            inpcrd_name="sys.inpcrd",
+            mdin_name="prod.mdin",
+            binary="pmemd.cuda",
+            np=1,
+            ntomp=1,
+            ewald="default",
+            extra_args="",
+            placement=_LOCAL,
+        )
+
+        annotations = _manifest(batch_v1)["metadata"]["annotations"]
+        assert annotations["mddash.io/output-marker"] == "bucket/exp123/mdrun-job.out"
+
+
+class TestFinishedNeedsOutputs:
+    """A succeeded job is FINISHED only if its sim log reached S3."""
+
+    def test_marker_on_s3_is_finished(self, mocker: MockerFixture) -> None:
+        """K8s success plus the marker on S3 is a real success."""
+        _stub_status(mocker, pod_phase="Succeeded", annotations=_MARKER)
+        exists = mocker.patch("outputs.marker_exists", return_value=True)
+
+        assert k8s_client.get_job_status(ns="ns", name="mdrun-job") is JobStatus.FINISHED
+        exists.assert_called_once_with("bucket/exp123/mdrun-job.out")
+
+    def test_missing_marker_is_error(self, mocker: MockerFixture) -> None:
+        """K8s success with nothing on S3 (containers never ran) is ERROR."""
+        _stub_status(mocker, pod_phase="Succeeded", annotations=_MARKER)
+        mocker.patch("outputs.marker_exists", return_value=False)
+
+        assert k8s_client.get_job_status(ns="ns", name="mdrun-job") is JobStatus.ERROR
+
+    def test_missing_marker_on_complete_condition_is_error(self, mocker: MockerFixture) -> None:
+        """The check also covers jobs the controller already stamped Complete."""
+        complete = MagicMock()
+        complete.type = "Complete"
+        complete.status = "True"
+        _stub_status(mocker, conditions=[complete], annotations=_MARKER)
+        mocker.patch("outputs.marker_exists", return_value=False)
+
+        assert k8s_client.get_job_status(ns="ns", name="mdrun-job") is JobStatus.ERROR
+
+    def test_unreachable_s3_keeps_finished(self, mocker: MockerFixture) -> None:
+        """If S3 cannot be asked, the K8s outcome stands."""
+        _stub_status(mocker, pod_phase="Succeeded", annotations=_MARKER)
+        mocker.patch("outputs.marker_exists", return_value=None)
+
+        assert k8s_client.get_job_status(ns="ns", name="mdrun-job") is JobStatus.FINISHED
+
+    def test_job_without_marker_is_trusted(self, mocker: MockerFixture) -> None:
+        """Jobs created before the marker existed are not checked."""
+        _stub_status(mocker, pod_phase="Succeeded")
+        exists = mocker.patch("outputs.marker_exists")
+
+        assert k8s_client.get_job_status(ns="ns", name="mdrun-job") is JobStatus.FINISHED
+        exists.assert_not_called()
+
+    def test_running_and_failed_jobs_skip_the_check(self, mocker: MockerFixture) -> None:
+        """Only a K8s success consults S3."""
+        exists = mocker.patch("outputs.marker_exists")
+        for phase, expected in (("Running", JobStatus.RUNNING), ("Failed", JobStatus.ERROR)):
+            _stub_status(mocker, pod_phase=phase, annotations=_MARKER)
+            assert k8s_client.get_job_status(ns="ns", name="mdrun-job") is expected
+        exists.assert_not_called()

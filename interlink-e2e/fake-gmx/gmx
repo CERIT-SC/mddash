@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Fake `gmx mdrun` for the local interLink test: checks the input is in the cwd,
+# writes mdrun-like outputs and a progress log, and checkpoints on TERM.
+set -euo pipefail
+[ "${1:-}" = "mdrun" ] || { echo "fake gmx: only 'mdrun' is supported" >&2; exit 1; }
+shift
+deffnm=""
+nsteps=5000
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -deffnm) deffnm="$2"; shift 2 ;;
+    -nsteps) nsteps="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[ -n "$deffnm" ] || { echo "fake gmx: -deffnm missing" >&2; exit 1; }
+[ -f "$deffnm.tpr" ] || { echo "fake gmx: $PWD/$deffnm.tpr not found" >&2; exit 1; }
+
+log="$deffnm.log"
+echo "Fake GROMACS mdrun on $(hostname) in $PWD, input $deffnm.tpr ($(wc -c < "$deffnm.tpr") bytes)" | tee "$log"
+stop=0
+trap 'stop=1' TERM INT
+step=0
+while [ "$step" -lt "$nsteps" ] && [ "$stop" -eq 0 ]; do
+  step=$((step + 500))
+  echo "Step $step of $nsteps" | tee -a "$log"
+  sleep 3
+done
+echo "checkpoint at step $step" > "$deffnm.cpt"
+echo "fake coordinates at step $step" > "$deffnm.gro"
+echo "Performance: 1.000 ns/day" | tee -a "$log"

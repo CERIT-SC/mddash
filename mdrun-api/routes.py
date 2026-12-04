@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import k8s_client
-from config import API_PREFIX, NAMESPACE
+from config import API_PREFIX, NAMESPACE, TARGETS
 from enums import UsageOutcome
 from extensions import db
 from flask import Blueprint, Response, jsonify, request
@@ -141,6 +141,7 @@ def create_gmx_job() -> ResponseReturnValue:
         extra_args=extra_args,
         owner=owner,
         owner_namespace=owner_namespace,
+        placement=TARGETS[data["target"]],
     )
 
     job = MdrunJob.create(
@@ -152,7 +153,9 @@ def create_gmx_job() -> ResponseReturnValue:
         owner=owner,
         owner_namespace=owner_namespace,
     )
-    logger.info(f"Started GROMACS job {job_name} with ID {job_id} in experiment {experiment_id}")
+    logger.info(
+        f"Started GROMACS job {job_name} with ID {job_id} in experiment {experiment_id} on target {data['target']}"
+    )
 
     return jsonify({"id": job.id, "status": job.last_status.value}), HTTPStatus.CREATED
 
@@ -231,6 +234,7 @@ def create_amber_job() -> ResponseReturnValue:
         extra_args=extra_args,
         owner=owner,
         owner_namespace=owner_namespace,
+        placement=TARGETS[data["target"]],
     )
 
     job = MdrunJob.create(
@@ -242,7 +246,9 @@ def create_amber_job() -> ResponseReturnValue:
         owner=owner,
         owner_namespace=owner_namespace,
     )
-    logger.info(f"Started AMBER job {job_name} with ID {job_id} in experiment {experiment_id}")
+    logger.info(
+        f"Started AMBER job {job_name} with ID {job_id} in experiment {experiment_id} on target {data['target']}"
+    )
 
     return jsonify({"id": job.id, "status": job.last_status.value}), HTTPStatus.CREATED
 

@@ -1,0 +1,46 @@
+# helm/charts/mdrun-api values for the interLink e2e; deploy.sh builds the image and creates the s3-creds Secret.
+image:
+  repository: mdrun-api
+  tag: ci
+  pullPolicy: Never
+
+storage:
+  size: 1Gi
+
+gunicorn:
+  # Two workers race on db.create_all() of the empty database and the loser restarts the container once.
+  workers: 1
+
+polling:
+  intervalSeconds: 10
+
+env:
+  - name: S3_ACCESS_KEY
+    valueFrom: {secretKeyRef: {name: s3-creds, key: S3_ACCESS_KEY}}
+  - name: S3_SECRET_KEY
+    valueFrom: {secretKeyRef: {name: s3-creds, key: S3_SECRET_KEY}}
+  - name: S3_ENDPOINT
+    valueFrom: {secretKeyRef: {name: s3-creds, key: S3_ENDPOINT}}
+  # Prefixed by the targets' image-root, like the rclone image of the s3-init and s3-sync containers.
+  - name: GMX_IMAGE
+    value: mddash/fake-gmx:ci
+  - name: AMBER_IMAGE
+    value: mddash/fake-gmx:ci
+  - name: GPU_TYPE
+    value: nvidia.com/gpu
+  # Both targets send the pod to the plugin's virtual kubelet, whose Apptainer pulls every image from the
+  # local registry over plain HTTP. hpc-noop's pre-exec ends the Slurm job script before any container
+  # starts: the plugin then reports the pod Succeeded although nothing ran (MDRun must say error).
+  - name: MDRUN_TARGETS
+    value: >-
+      {"hpc": {"nodeSelector": {"kubernetes.io/hostname": "virtual-kubelet"},
+               "tolerations": [{"key": "virtual-node.interlink/no-schedule", "operator": "Exists"}],
+               "podAnnotations": {"slurm-job.vk.io/image-root": "docker://mddash-registry:5000/",
+                                  "slurm-job.vk.io/singularity-options": "--no-https"}},
+       "hpc-noop": {"nodeSelector": {"kubernetes.io/hostname": "virtual-kubelet"},
+                    "tolerations": [{"key": "virtual-node.interlink/no-schedule", "operator": "Exists"}],
+                    "podAnnotations": {"slurm-job.vk.io/image-root": "docker://mddash-registry:5000/",
+                                       "slurm-job.vk.io/singularity-options": "--no-https",
+                                       "slurm-job.vk.io/pre-exec": "exit 0"}}}
+  - name: MDRUN_DEFAULT_TARGET
+    value: local

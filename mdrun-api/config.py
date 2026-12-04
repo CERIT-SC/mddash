@@ -2,6 +2,8 @@ import logging
 import os
 from pathlib import Path
 
+from placement import LOCAL_TARGET, load_targets
+
 APP_ENV = os.getenv("APP_ENV", "prod")
 IS_DEV = APP_ENV == "dev"
 
@@ -20,6 +22,12 @@ PVC_NAME = os.environ.get("PVC_NAME", "mdrun-api-pvc")
 
 GPU_TYPE = os.environ.get("GPU_TYPE", "")
 GPU_PRODUCT = os.environ.get("GPU_PRODUCT", "")
+
+# Scheduling targets for simulation pods (e.g. an interLink virtual kubelet); `local` is always available.
+TARGETS = load_targets(os.environ.get("MDRUN_TARGETS", ""), GPU_PRODUCT)
+DEFAULT_TARGET = os.environ.get("MDRUN_DEFAULT_TARGET") or LOCAL_TARGET
+if DEFAULT_TARGET not in TARGETS:
+    raise ValueError(f"MDRUN_DEFAULT_TARGET {DEFAULT_TARGET!r} is not one of the configured targets {sorted(TARGETS)}")
 
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
 S3_ACCESS_KEY = os.environ.get("S3_ACCESS_KEY")

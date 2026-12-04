@@ -348,6 +348,10 @@ mdrun-api:
       value: "{{ $cfg.tuner.api.pricing.gpuHour }}"
     - name: COST_GB_RAM_HOUR
       value: "{{ $cfg.tuner.api.pricing.gbRamHour }}"
+    - name: MDRUN_TARGETS
+      value: {{ index $cfg.mdrunApi "targets" | default dict | toJSON | quote }}
+    - name: MDRUN_DEFAULT_TARGET
+      value: "{{ index $cfg.mdrunApi "defaultTarget" | default "local" }}"
 
 tuner:
   image:

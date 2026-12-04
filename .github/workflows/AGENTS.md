@@ -21,6 +21,9 @@ Reusable deployment workflow called by `cd.yml` and `release.yml`. Owns: config 
 ### `codeql.yml`
 CodeQL for Actions, JS/TS, Python on PRs + weekly schedule.
 
+### `interlink-e2e.yml`
+Runs `interlink-e2e/` on PRs touching `mdrun-api/`, its chart or `interlink-e2e/`, and on `workflow_dispatch`. It brings up k3s, the interLink API, a virtual kubelet and the Slurm plugin (Slurm + Apptainer) with the plugin's own `scripts/k3s-test-setup.sh` at the commit pinned in `interlink-e2e/setup.sh`, then submits MDRun jobs that run through Slurm. Not part of `ci.yml`: every run installs k3s and builds the plugin image, and it depends on external images and releases. Logs, the plugin's included, are uploaded as the `interlink-e2e-logs` artifact.
+
 ## Gotchas
 
 - **Chart OCI namespace.** Container images use `cerit.io/mddash/<image>`; Helm charts use `cerit.io/mddash/charts/<chart>`. They must stay separate because image and chart tags otherwise overwrite each other.

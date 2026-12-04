@@ -179,6 +179,21 @@ mdrunApi:
     maxConcurrentJobs: 2
     cpuPerJob: "16"
     memoryPerJob: "32Gi"
+  # Scheduling targets for simulation jobs besides "local" (the cluster's own nodes), e.g. an
+  # interLink virtual kubelet. Jobs pick one via the MDRun API `target` field, else `defaultTarget`.
+  # GPU jobs also get nodeSelector nvidia.com/gpu.product=<gpuProduct> (top-level default, override
+  # per target, "" = any GPU node), so label the virtual node accordingly (VK `nodeLabels`).
+  # targets:
+  #   hpc:
+  #     nodeSelector:
+  #       virtual-node.interlink/type: virtual-kubelet
+  #     tolerations:
+  #       - {key: virtual-node.interlink/no-schedule, operator: Exists}
+  #       - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute}
+  #     podAnnotations:
+  #       slurm-job.vk.io/flags: "--partition=gpu"
+  targets: {}
+  defaultTarget: local
 
 # Tuner service
 tuner:

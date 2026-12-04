@@ -89,4 +89,5 @@ make lint-workflows  # when editing GitHub Actions workflows (requires actionlin
 
 - `master` pushes trigger `cd.yml` (calls CI, then deploys dev); `v*` SemVer tags trigger `release.yml` (calls CI, deploys prod, creates GitHub Release). PRs run CI only.
 - Workflow details in `.github/workflows/AGENTS.md`.
+- `interlink-e2e.yml` runs MDRun jobs on a real interLink virtual kubelet (k3s + Slurm plugin) for PRs touching MDRun (`interlink-e2e/README.md`).
 - Secrets are created in-namespace during deployment via GitHub Actions.
