@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 
-import { useListExperiments, useListSimulations } from "@/api/generated/client"
+import { getListSimulationsQueryOptions, useListExperiments, useListSimulations } from "@/api/generated/client"
 import type { Experiment } from "@/api/generated/models"
 import { simulationParam } from "@/features/simulation"
 import { populationReady } from "@/shared/population-state"
@@ -16,6 +16,7 @@ import {
   Skeleton,
   Small,
 } from "@e-infra/design-system"
+import { useQueryClient } from "@tanstack/react-query"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
 import { ChevronRight, FlaskConical, LoaderCircle, Plus, Waves } from "lucide-react"
 
@@ -26,6 +27,8 @@ type ExperimentTreeProps = {
 
 const ROW = "min-w-0 flex-1 gap-2 px-2 py-1 text-sm no-underline"
 const CHEVRON_SLOT = "size-6 shrink-0"
+// Repeated hovers within this window reuse the prefetched list instead of refetching.
+const PREFETCH_STALE_MS = 30_000
 
 function Chevron({ open }: { open: boolean }) {
   return <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform", open && "rotate-90")} />
@@ -142,7 +145,17 @@ function ExperimentNode({
   currentSimulation,
   onNavigate,
 }: ExperimentNodeProps) {
+  const queryClient = useQueryClient()
   const expandable = hasSimulations(experiment)
+  // Listing simulations walks the experiment directory server-side (#212), so start it on
+  // hover or focus; by the click it has usually landed.
+  const prefetch = () => {
+    if (open) return
+    void queryClient.prefetchQuery({
+      ...getListSimulationsQueryOptions(experiment.id, { query: { retry: false } }),
+      staleTime: PREFETCH_STALE_MS,
+    })
+  }
   const link = (
     <NavItem asChild isActive={isCurrent && currentSimulation === undefined} className={ROW}>
       <Link
@@ -171,7 +184,7 @@ function ExperimentNode({
   return (
     <li>
       <Collapsible open={open} onOpenChange={onOpenChange}>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1" onPointerEnter={prefetch} onFocus={prefetch}>
           <CollapsibleTrigger asChild>
             <Button
               variant="ghost"
