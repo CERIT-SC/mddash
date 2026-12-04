@@ -22,9 +22,7 @@ function readWide(): boolean {
 export function AppShell() {
   const { config } = useRouteContext({ from: "__root__" })
   const { experimentId } = useParams({ strict: false })
-  // The explorer is a jump-to sidebar over the page, below the header; it closes on navigation.
   const [explorerOpen, setExplorerOpen] = useState(false)
-  // DS sidebar width by default (just past the logo); widening for full names is remembered per browser.
   const [wide, setWide] = useState(readWide)
 
   useEffect(() => {
@@ -51,25 +49,21 @@ export function AppShell() {
         explorerOpen={explorerOpen}
         onToggleExplorer={() => setExplorerOpen((open) => !open)}
       />
-      {/* The DS sidebar keeps its own placement below the header (top, height, width, padding)
-          and slide duration; fixed instead of sticky makes it float over the page rather than
-          push it aside, and it slides off-canvas when closed at every width (the DS only does
-          that below lg). Tailwind v4 translate-x is the `translate` property, not `transform`. */}
+      {/* Fixed rather than the DS's sticky, so it floats over the page instead of pushing it
+          aside; and off-canvas when closed at every width (the DS keeps it shown from lg). Its
+          prebuilt transition-transform doesn't cover Tailwind v4's translate property. */}
       <Sidebar
         id="experiment-sidebar"
         aria-hidden={!explorerOpen}
         inert={!explorerOpen}
         className={cn(
-          "fixed left-0 transition-[translate,width] lg:fixed",
+          "fixed left-0 transition-[translate] lg:fixed",
           explorerOpen ? "translate-x-0" : "-translate-x-full lg:-translate-x-full",
           wide && "w-[min(28rem,100vw)]"
         )}
       >
-        {/* DS ScrollArea: its own overlay scrollbar on every browser (no native arrows, and rows
-            don't shift when it appears); the right padding keeps the thumb off the row ends.
-            Radix sizes its content wrapper as an inline `display: table`, which grows to the
-            longest name and defeats truncation; as a block it keeps the viewport's width. */}
         <SidebarContent>
+          {/* Radix's `display: table` content wrapper grows to the longest name and defeats truncation. */}
           <ScrollArea className="h-full pr-2.5 [&_[data-slot=scroll-area-viewport]>div]:block!">
             <ExperimentTree
               onNavigate={() => setExplorerOpen(false)}
@@ -89,8 +83,6 @@ export function AppShell() {
           </ScrollArea>
         </SidebarContent>
       </Sidebar>
-      {/* A light scrim under the open sidebar (the header stays live): marks the page as
-          inactive and closes the sidebar on click. */}
       <div
         aria-hidden="true"
         className={cn(

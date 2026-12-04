@@ -40,7 +40,7 @@ export function SiteHeader({ user, explorerOpen, onToggleExplorer }: SiteHeaderP
   }
   return (
     <Header>
-      {/* Full width: the hamburger sits at the left edge, right above the sidebar it opens. */}
+      {/* Full width, so the hamburger sits right above the sidebar it opens. */}
       <HeaderContent container={false} className="w-full">
         <HeaderLeft>
           <Button
