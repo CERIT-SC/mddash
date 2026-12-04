@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Fake `mpirun -np N cmd...` for the local interLink test: runs cmd once.
+[ "${1:-}" = "-np" ] && shift 2
+exec "$@"
