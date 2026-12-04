@@ -51,15 +51,16 @@ export function AppShell() {
         explorerOpen={explorerOpen}
         onToggleExplorer={() => setExplorerOpen((open) => !open)}
       />
-      {/* The DS sidebar keeps its own placement below the header (top, height, width, padding);
-          fixed instead of sticky makes it float over the page rather than push it aside, and it
-          slides off-canvas when closed at every width (the DS only does that below lg). */}
+      {/* The DS sidebar keeps its own placement below the header (top, height, width, padding)
+          and slide duration; fixed instead of sticky makes it float over the page rather than
+          push it aside, and it slides off-canvas when closed at every width (the DS only does
+          that below lg). Tailwind v4 translate-x is the `translate` property, not `transform`. */}
       <Sidebar
         id="experiment-sidebar"
         aria-hidden={!explorerOpen}
         inert={!explorerOpen}
         className={cn(
-          "fixed left-0 transition-[transform,width] lg:fixed",
+          "fixed left-0 transition-[translate,width] lg:fixed",
           explorerOpen ? "translate-x-0" : "-translate-x-full lg:-translate-x-full",
           wide && "w-[min(28rem,100vw)]"
         )}
@@ -84,13 +85,14 @@ export function AppShell() {
       </Sidebar>
       {/* A light scrim under the open sidebar (the header stays live): marks the page as
           inactive and closes the sidebar on click. */}
-      {explorerOpen && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 top-16 z-30 bg-black/15"
-          onClick={() => setExplorerOpen(false)}
-        />
-      )}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "fixed inset-0 top-16 z-30 bg-black/15 transition-opacity duration-300",
+          explorerOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+        onClick={() => setExplorerOpen(false)}
+      />
       <main>
         {/* Attached to the header like the mock; kept out of Content's padding.
             Experiment pages swap in the notebook controller. Server controls don't belong there. */}
