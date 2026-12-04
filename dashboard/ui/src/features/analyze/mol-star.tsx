@@ -133,9 +133,8 @@ export default function MolStar(props: MolStarProps) {
   }, [structureUrl, structureFormat, coordsUrl, coordsFormat])
 
   return (
-    // Only while expanded: zIndex above the sticky site header (z-50) so molstar's
-    // fullscreen viewport covers it. Collapsed, it must stay under overlays such as
-    // the experiment drawer (also z-50).
+    // Above the sticky header (z-50) only while expanded; collapsed it must stay under
+    // the DS overlays (dialogs, menus, the experiment sidebar).
     <div style={{ width, height, position: "relative", zIndex: expanded ? 60 : undefined }}>
       {loading && (
         <div

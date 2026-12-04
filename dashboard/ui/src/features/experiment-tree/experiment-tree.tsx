@@ -4,6 +4,7 @@ import { useListExperiments, useListSimulations } from "@/api/generated/client"
 import type { Experiment } from "@/api/generated/models"
 import { simulationParam } from "@/features/simulation"
 import { populationReady } from "@/shared/population-state"
+import { ApiErrorAlert } from "@/shared/ui/api-error-alert"
 import {
   Button,
   cn,
@@ -13,18 +14,16 @@ import {
   CollapsibleTrigger,
   NavItem,
   Skeleton,
+  Small,
 } from "@e-infra/design-system"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
 import { ChevronRight, FlaskConical, LoaderCircle, Plus, Waves } from "lucide-react"
 
 type ExperimentTreeProps = {
-  /** Called after any link in the tree is followed (the mobile drawer closes on it). */
   onNavigate?: () => void
-  /** Controls placed at the right end of the top row (the drawer's widen toggle). */
   actions?: ReactNode
 }
 
-/* Every row shares one height and indent step so chevrons line up across levels. */
 const ROW = "min-w-0 flex-1 gap-2 px-2 py-1 text-sm no-underline"
 const CHEVRON_SLOT = "size-6 shrink-0"
 
@@ -41,11 +40,7 @@ function hasSimulations(experiment: Experiment): boolean {
   return experiment.archived_at === null && populationReady(experiment)
 }
 
-/**
- * Sidebar explorer: experiments in the DS's collapsible Active/Archived groups,
- * each expandable to its simulations. The current experiment (and its group)
- * start expanded; the user's own toggles win from then on.
- */
+/** The current experiment (and its group) start expanded; the user's own toggles win from then on. */
 export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   const query = useListExperiments({ query: { retry: false } })
   const { experimentId: currentId } = useParams({ strict: false })
@@ -57,9 +52,9 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   const archived = experiments?.filter((experiment) => experiment.archived_at !== null) ?? []
   const current = experiments?.find((experiment) => experiment.id === currentId)
 
-  const folders = [
+  const groups = [
     { key: "active", label: "Active", experiments: active, defaultOpen: true },
-    // Content mounts with the data, so an archived current experiment opens its folder.
+    // Groups mount with the data, so defaultOpen already knows the current experiment.
     {
       key: "archived",
       label: "Archived",
@@ -70,14 +65,7 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
 
   let body: ReactNode
   if (query.isError) {
-    body = (
-      <div role="alert" className="space-y-2 px-2 py-1 text-sm">
-        <p className="text-error">Experiments couldn’t be loaded.</p>
-        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-          Retry
-        </Button>
-      </div>
-    )
+    body = <ApiErrorAlert error={query.error} onRetry={() => void query.refetch()} />
   } else if (experiments === undefined) {
     body = (
       <div aria-label="Loading experiments" className="space-y-2 px-2">
@@ -89,20 +77,20 @@ export function ExperimentTree({ onNavigate, actions }: ExperimentTreeProps) {
   } else {
     body = (
       <div>
-        {folders.map((folder) => (
+        {groups.map((group) => (
           <CollapsibleGroup
-            key={folder.key}
-            title={`${folder.label} (${folder.experiments.length})`}
-            defaultOpen={folder.defaultOpen}
+            key={group.key}
+            title={`${group.label} (${group.experiments.length})`}
+            defaultOpen={group.defaultOpen}
             className="px-0 py-1 text-sm"
           >
-            {folder.experiments.length === 0 ? (
-              <p className="text-text-muted py-1 pl-2">
-                {folder.key === "active" ? "No experiments yet." : "Nothing archived."}
-              </p>
+            {group.experiments.length === 0 ? (
+              <Small className="text-text-muted pl-2">
+                {group.key === "active" ? "No experiments yet." : "Nothing archived."}
+              </Small>
             ) : (
               <ul>
-                {folder.experiments.map((experiment) => (
+                {group.experiments.map((experiment) => (
                   <ExperimentNode
                     key={experiment.id}
                     experiment={experiment}
@@ -226,11 +214,8 @@ function SimulationBranch({ experimentId, isCurrent, currentSimulation, onNaviga
 
   if (query.isError) {
     return (
-      <div role="alert" className={cn(indent, "flex items-center gap-2 py-1 text-sm")}>
-        <span className="text-error">Couldn’t load simulations.</span>
-        <Button size="sm" variant="link" className="h-auto p-0" onClick={() => void query.refetch()}>
-          Retry
-        </Button>
+      <div className={cn(indent, "py-1")}>
+        <ApiErrorAlert error={query.error} onRetry={() => void query.refetch()} />
       </div>
     )
   }
@@ -242,7 +227,7 @@ function SimulationBranch({ experimentId, isCurrent, currentSimulation, onNaviga
     )
   }
   if (simulations.length === 0) {
-    return <p className={cn(indent, "text-text-muted py-1 text-sm")}>No simulations yet.</p>
+    return <Small className={cn(indent, "text-text-muted")}>No simulations yet.</Small>
   }
   return (
     <ul className="pl-7">
