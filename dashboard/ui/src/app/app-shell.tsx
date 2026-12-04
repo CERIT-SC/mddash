@@ -66,8 +66,17 @@ export function AppShell() {
         )}
       >
         {/* Reserve the scrollbar's width up front: on classic (non-overlay) scrollbars, expanding
-            a node past the bottom would otherwise squeeze and re-truncate every row. */}
-        <SidebarContent className="[scrollbar-width:thin] [scrollbar-gutter:stable]">
+            a node past the bottom would otherwise squeeze and re-truncate every row. Chromium gets a
+            slim arrowless thumb (setting the standard scrollbar-width there would bring back the
+            native arrows and disable these styles); Firefox, without ::-webkit-scrollbar, gets thin. */}
+        <SidebarContent
+          className={cn(
+            "[scrollbar-gutter:stable] supports-[-moz-appearance:none]:[scrollbar-width:thin]",
+            "[&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent",
+            "[&::-webkit-scrollbar-thumb]:bg-text-muted/40 [&::-webkit-scrollbar-thumb]:rounded-full",
+            "[&::-webkit-scrollbar-thumb:hover]:bg-text-muted/70"
+          )}
+        >
           <ExperimentTree
             onNavigate={() => setExplorerOpen(false)}
             actions={
