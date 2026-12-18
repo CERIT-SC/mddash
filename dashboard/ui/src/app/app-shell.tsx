@@ -29,9 +29,7 @@ export function AppShell() {
         explorerOpen={explorerOpen}
         onToggleExplorer={() => setExplorerOpen((open) => !open)}
       />
-      {/* Fixed rather than the DS's sticky, so it floats over the page instead of pushing it
-          aside; and off-canvas when closed at every width (the DS keeps it shown from lg). Its
-          prebuilt transition-transform doesn't cover Tailwind v4's translate property. */}
+      {/* Overlay at every width; the DS's transition-transform misses Tailwind v4's `translate`. */}
       <Sidebar
         id="experiment-sidebar"
         aria-hidden={!explorerOpen}
@@ -42,7 +40,7 @@ export function AppShell() {
         )}
       >
         <SidebarContent>
-          {/* Radix's `display: table` content wrapper grows to the longest name and defeats truncation. */}
+          {/* Radix's `display: table` wrapper defeats truncation. */}
           <ScrollArea className="h-full pr-2.5 [&_[data-slot=scroll-area-viewport]>div]:block!">
             <ExperimentTree onNavigate={() => setExplorerOpen(false)} />
           </ScrollArea>

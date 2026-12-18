@@ -133,8 +133,7 @@ export default function MolStar(props: MolStarProps) {
   }, [structureUrl, structureFormat, coordsUrl, coordsFormat])
 
   return (
-    // Above the sticky header (z-50) only while expanded; collapsed it must stay under
-    // the DS overlays (dialogs, menus, the experiment sidebar).
+    // Over the header only when expanded; otherwise under DS overlays (all z-50).
     <div style={{ width, height, position: "relative", zIndex: expanded ? 60 : undefined }}>
       {loading && (
         <div

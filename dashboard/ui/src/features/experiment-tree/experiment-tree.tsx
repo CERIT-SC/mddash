@@ -35,12 +35,10 @@ function byNewest(a: Experiment, b: Experiment): number {
   return b.created_at.localeCompare(a.created_at)
 }
 
-/** Archived experiments have no local files and imports have no manifests yet: neither lists simulations. */
 function hasSimulations(experiment: Experiment): boolean {
   return experiment.archived_at === null && populationReady(experiment)
 }
 
-/** The current experiment (and its group) start expanded; the user's own toggles win from then on. */
 export function ExperimentTree({ onNavigate }: ExperimentTreeProps) {
   const query = useListExperiments({ query: { retry: false } })
   const { experimentId: currentId } = useParams({ strict: false })
@@ -54,7 +52,6 @@ export function ExperimentTree({ onNavigate }: ExperimentTreeProps) {
 
   const groups = [
     { key: "active", label: "Active", experiments: active, defaultOpen: true },
-    // Groups mount with the data, so defaultOpen already knows the current experiment.
     {
       key: "archived",
       label: "Archived",
@@ -141,8 +138,7 @@ function ExperimentNode({
 }: ExperimentNodeProps) {
   const queryClient = useQueryClient()
   const expandable = hasSimulations(experiment)
-  // Listing simulations walks the experiment directory server-side (#212), so the first hover
-  // or focus starts it; once anything is cached, expanding shows it and refetches.
+  // Listing is slow server-side (#212): prefetch once, expanding still refetches.
   const prefetch = () => {
     if (open) return
     void queryClient.prefetchQuery({
@@ -191,7 +187,6 @@ function ExperimentNode({
           </CollapsibleTrigger>
           {link}
         </div>
-        {/* Radix unmounts closed content, so simulations load only once a node is expanded. */}
         <CollapsibleContent>
           <SimulationBranch
             experimentId={experiment.id}
@@ -213,7 +208,6 @@ type SimulationBranchProps = {
 }
 
 function SimulationBranch({ experimentId, isCurrent, currentSimulation, onNavigate }: SimulationBranchProps) {
-  // Same query key as the wizard, so its polling and invalidations keep the tree fresh.
   const query = useListSimulations(experimentId, { query: { retry: false } })
   const simulations = query.data?.status === 200 ? query.data.data : undefined
   const selected = currentSimulation === undefined ? undefined : simulationParam(currentSimulation)
