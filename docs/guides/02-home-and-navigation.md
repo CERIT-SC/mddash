@@ -7,6 +7,7 @@ The Home page (`/dash`, route `/`) is the landing view after the server starts. 
 Every dashboard page shares the same chrome:
 
 - **Header** (e-INFRA design system):
+  - Left edge: a **☰ hamburger** button ("Show experiments") that opens the experiment sidebar (see below).
   - Left: e-INFRA CZ logo and the **"MDDash"** label, both linking back to the Home page.
   - Left, next to the logo: navigation links **"Home"** (dashboard Home at `/`) and **"Get Token"** (`/hub/token` for JupyterHub API tokens).
   - Right: **theme toggle** (Sun/Moon icon) switching light/dark mode, the **username**, and a **"Log out"** button.
@@ -14,6 +15,12 @@ Every dashboard page shares the same chrome:
   - **"Server".** A green dot plus the server's live uptime (ticking every second).
   - **"Storage".** `used / limit` (e.g. `40.8 GB / 100.0 GB`) with a usage bar; shows **"Unavailable"** while usage cannot be measured. This is the only quota display in the dashboard. There are no CPU/memory cards.
   - **"Stop server"** (red outline). Opens a confirmation dialog ("Stop this server? Any unsaved notebook state will be lost…") with **"Keep running"** / **"Stop server"**. Confirming routes to `/hub/home?stop`, where the hub performs the stop and shows its stopping page.
+- **Experiment sidebar** (opened with ☰) slides in from the left below the header, over the page, which is dimmed meanwhile. It contains:
+  - **"New experiment"** (opens the New Experiment page). Long names are truncated and shown in full on hover.
+  - An **"Active"** group (open by default) and an **"Archived"** group (closed by default), each with its count in the title. Experiments are listed newest first.
+  - Each active experiment has a chevron that expands it to its **simulations**; a spinner marks a running simulation. Archived experiments and unfinished imports have no simulations to list, so they show no chevron.
+  - Clicking an experiment opens its wizard; clicking a simulation opens the wizard on that simulation's tab. Following any link closes the sidebar, as do ☰, Esc, or a click on the dimmed page.
+  - The current experiment (and its group, even Archived) starts expanded with the open simulation highlighted.
 - Notifications appear as toasts at the top-center of the screen (e.g. `Experiment "…" created`, quota errors). Error toasts show the actionable message sent by the backend when available.
 - There is no footer.
 
@@ -27,14 +34,14 @@ Above the card grid, a toolbar offers:
 
 - **"Search experiments"** input that filters cards by name (reflected in the URL as `?q=`).
 - A sort dropdown with **"Newest first"** / **"Oldest first"** (URL `?sort=oldest`).
-- **"Active"** / **"Archived"** tabs. Archived is a placeholder and cannot be selected yet.
+- **"Active"** / **"Archived"** tabs, each with a count of all experiments in it (search does not shrink the counts). The Archived tab is reflected in the URL as `?tab=archived`.
 
-Cards are grouped under two headings: **"Notebook running"** (with a count badge; shows `N/M` when the deployment's notebook concurrency limit is known) and **"Notebook stopped"**. While loading, skeleton cards are shown; with no experiments the page reads "No experiments yet.", and an empty search result reads "No experiments match …". Load failures render a durable error alert with a **"Retry"** button.
+On the Active tab, cards are grouped under up to three headings: **"Populating"** (repository imports that have not finished, including failed ones), **"Notebook running"** (with a count badge; shows `N/M` when the deployment's notebook concurrency limit is known), and **"Notebook stopped"**. On the Archived tab, cards are grouped by when they were archived: **"Last 7 days"**, **"Last month"**, and **"Older"**. While loading, skeleton cards are shown. With no active experiments, the Active tab shows a **"Create your first experiment"** card linking to the New Experiment page; an empty Archived tab reads "No archived experiments.", and an empty search result reads "No experiments match …". Load failures render a durable error alert with a **"Retry"** button.
 
 Each experiment card represents one experiment and shows:
 
 - A **step icon tile** (flask/sliders/rocket/pulse/award) reflecting the experiment's current workflow step.
-- The **name** (the whole card links to the wizard) and a subtitle `<workflow module or "Custom"> · <GROMACS|AMBER>`.
+- The **name** (the whole card links to the wizard, except while the experiment is archived or being archived) and a subtitle `<workflow module or "Custom"> · <GROMACS|AMBER>`.
 - A step line like **"Tune · 2 of 5"** plus a status line: "Active 12 min ago" when idle, or the live phase ("Simulating · 34%", "Tuning", "Analyzing <analysis name>") with a spinner while work is in flight. A running analysis outranks "Simulating · NN%" (mid-run analyses run alongside the simulation and are the shorter job). The percentage returns when the analysis settles.
 - A **five-segment progress ladder** (one segment per workflow step; filled means completed, tinted means current).
 - **Step-specific details**, e.g. Setup: "Setup ready" + "Workflow"; Tune: "Configurations — N of M explored" + "Steps"; Run: "Time remaining" + "Steps"; Analyze: "Models" + "Analyses — N of M ready"; Publish: "Published" Yes/No + "Target".
@@ -45,7 +52,8 @@ Card actions live in the **⋯ (ellipsis) menu** (tooltip "Actions for <name>"):
 - **Rename.** Opens a "Rename experiment" dialog with a Name field and **Cancel** / **Save**.
 - **Duplicate.** Shown but disabled (not yet available).
 - **Start notebook** / **Stop notebook.** Controls the experiment's notebook from the Home page. Starting when the per-user notebook limit is reached opens the **"Notebook limit reached"** dialog (list the running notebooks, stop one, then use **"Start new notebook"**).
-- **Archive.** Shown but disabled (not yet available).
-- **Delete.** Opens `Delete experiment "<name>"?` listing exactly what is removed ("All simulation files and results (X GB)", "The experiment's notebook" when present, "N running or queued job(s)" when any) and stating "This can't be undone." An info block offers **"Archive instead"** (to keep results). It is currently disabled. Confirm with **"Delete experiment"** or **"Cancel"**. Deletion is permanent.
+- **Archive.** Available when no jobs are running. Opens `Archive experiment "<name>"?`: the data moves to S3, the local copy is deleted once verified, and a running notebook is stopped first. Confirm with **"Archive experiment"**. The card shows **"Archiving…"** while it runs, then moves to the Archived tab labelled **"Archived <time ago>"**. An archived experiment can't be edited until restored; opening it shows a read-only notice.
+- **Restore** (archived experiments only, in place of the notebook and Archive actions). Opens `Restore experiment "<name>"?`, which downloads the archived copy back to your drive and re-opens the experiment for editing. The card shows **"Restoring…"** meanwhile. A failed archive or restore shows the reason on the card.
+- **Delete.** Opens `Delete experiment "<name>"?` listing exactly what is removed ("All simulation files and results (X GB)", or "The archived copy in S3" for an archived experiment; "The experiment's notebook" when present; "N running or queued job(s)" when any) and stating "This can't be undone." For an active experiment, an info block offers **"Archive instead"** to keep the results (enabled under the same conditions as Archive). Confirm with **"Delete experiment"** or **"Cancel"**. Deletion is permanent.
 
 There is no pagination and no bulk actions.

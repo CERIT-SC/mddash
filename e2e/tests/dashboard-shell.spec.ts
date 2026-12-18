@@ -20,3 +20,27 @@ test("dashboard shell: search, rename, and delete an experiment", async ({ page 
   await page.getByRole("button", { name: "Delete experiment" }).click()
   await expect(page.getByRole("link", { name: "E2E renamed import" })).toHaveCount(0)
 })
+
+test("experiment tree: open, expand an experiment, and jump to a simulation", async ({ page }) => {
+  await page.goto("./")
+  await page.getByRole("button", { name: "Show experiments" }).click()
+  const sidebar = page.getByRole("navigation", { name: "Experiments" })
+
+  await expect(sidebar.getByRole("button", { name: /^Active/ })).toHaveAttribute("aria-expanded", "true")
+  await sidebar.getByRole("button", { name: "Show simulations of AMBER villin headpiece folding" }).click()
+  await sidebar.getByRole("link", { name: "villin_equilibration" }).click()
+
+  await expect(sidebar).toHaveCount(0)
+  await expect(page).toHaveURL(/experiments\/ddddd\?simulation=equilibration$/)
+  await expect(page.getByRole("tab", { name: "villin_equilibration", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  )
+
+  await page.getByRole("button", { name: "Show experiments" }).click()
+  await expect(sidebar.getByRole("link", { name: "villin_equilibration" })).toHaveAttribute("aria-current", "page")
+
+  await sidebar.getByRole("button", { name: /^Archived/ }).click()
+  await expect(sidebar.getByRole("link", { name: "Finished lipid raft study (archived)" })).toBeVisible()
+  await expect(sidebar.getByRole("button", { name: /simulations of Finished lipid raft study/ })).toHaveCount(0)
+})
