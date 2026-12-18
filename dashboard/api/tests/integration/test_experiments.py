@@ -315,7 +315,7 @@ class TestCreateExperiment:
 
             assert response.status_code == HTTPStatus.BAD_REQUEST
             # The invalid content must not be persisted as input.pdb
-            assert not list(tmp_path.glob("*/input.pdb"))  # ruff:ignore[blocking-path-method-in-async-function]
+            assert not list(tmp_path.glob("*/input.pdb"))  # ruff:ignore[blocking-path-call-in-async-function]
 
     async def test_create_from_pdb_id_rejects_non_pdb_response(
         self, http_mock: respx.MockRouter, client: AsyncClient, tmp_path: Path

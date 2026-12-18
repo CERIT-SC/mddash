@@ -243,8 +243,8 @@ def gmx_log_steps_end_index() -> int:
 def write_finished_gmx_log(
     experiment_id: str,
     deffnm: str,
-    nsteps: int,  # ruff:ignore[unused-function-argument]
-    performance: float,  # ruff:ignore[unused-function-argument]
+    nsteps: int,  # ruff:ignore[unused-function-parameter]
+    performance: float,  # ruff:ignore[unused-function-parameter]
     append_only: bool = False,
 ) -> None:
     if append_only:

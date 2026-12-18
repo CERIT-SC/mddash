@@ -47,7 +47,7 @@ async def stop_job(service: AmberServiceDep, experiment_id: ExperimentIdPath, si
     responses=problems(400),
 )
 async def extend_job(
-    experiment_id: ExperimentIdPath,  # ruff:ignore[unused-function-argument]
+    experiment_id: ExperimentIdPath,  # ruff:ignore[unused-function-parameter]
     simulation_path: SimulationPath,
 ) -> None:
     """

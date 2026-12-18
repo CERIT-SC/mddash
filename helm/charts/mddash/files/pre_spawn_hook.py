@@ -744,7 +744,7 @@ async def pre_spawn_hook(spawner: "KubeSpawner") -> None:  # ruff:ignore[too-man
     await _get_or_create_progress_queue(spawner).put(None)
 
 
-def modify_pod_hook(spawner: "KubeSpawner", pod: V1Pod) -> V1Pod:  # ruff:ignore[unused-function-argument]
+def modify_pod_hook(spawner: "KubeSpawner", pod: V1Pod) -> V1Pod:  # ruff:ignore[unused-function-parameter]
     """
     Apply security hardening to the notebook container (e-INFRA requirement).
 
@@ -768,7 +768,7 @@ def modify_pod_hook(spawner: "KubeSpawner", pod: V1Pod) -> V1Pod:  # ruff:ignore
     return pod
 
 
-async def post_stop_hook(spawner: "KubeSpawner", **kwargs: object) -> None:  # ruff:ignore[unused-function-argument]
+async def post_stop_hook(spawner: "KubeSpawner", **kwargs: object) -> None:  # ruff:ignore[unused-function-parameter]
     """
     Clean up after user pod stops.
 

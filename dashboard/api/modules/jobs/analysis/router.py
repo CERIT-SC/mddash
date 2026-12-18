@@ -63,7 +63,7 @@ async def submit_job(
     response_description="Analysis type ids",
     responses=problems(),
 )
-async def list_types(experiment_id: ExperimentIdPath) -> list[str]:  # ruff:ignore[unused-function-argument]
+async def list_types(experiment_id: ExperimentIdPath) -> list[str]:  # ruff:ignore[unused-function-parameter]
     """List the mwf analysis task names the dashboard supports (experiment-independent)."""
     return [analysis_type.value for analysis_type in AnalysisType]
 

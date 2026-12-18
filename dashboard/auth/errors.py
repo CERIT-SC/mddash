@@ -74,7 +74,7 @@ def register_error_handlers(app: Flask) -> None:
             "Unhandled exception on %s %s",
             request.method,
             request.path,
-            exc_info=True,  # ruff:ignore[exc-info-outside-except-handler]
+            exc_info=True,  # ruff:ignore[logging-exc-info-outside-except-handler]
         )
         return ApiError(
             500,

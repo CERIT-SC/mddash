@@ -41,7 +41,7 @@ class AmberEngine:
         cost = amber_config.footprint.hourly_cost() / sps if sps > 0 else 0.0
         return TrialResult(performance=perf, steps_per_sec=sps, early_stopped=early, cost_per_step=cost)
 
-    def simulation_length_ns(self, job_id: str, nsteps_override: int | None = None) -> float | None:  # ruff: ignore[unused-method-argument]
+    def simulation_length_ns(self, job_id: str, nsteps_override: int | None = None) -> float | None:  # ruff: ignore[unused-method-parameter]
         """Parse nstlim * dt from the job's original uploaded mdin file (pmemd has no step-count CLI override)."""
         try:
             content = (INPUTS_DIR / f"{job_id}_md.mdin").read_text(encoding="utf-8", errors="replace")

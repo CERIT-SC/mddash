@@ -247,9 +247,9 @@ def _create_notebook_pod(
     experiment_id: str,
     _prefix: str,
     _token: str,
-    notebook_resources: dict | None = None,  # ruff:ignore[unused-function-argument]
-    gpu: bool = False,  # ruff:ignore[unused-function-argument]
-    tier: str | None = None,  # ruff:ignore[unused-function-argument]
+    notebook_resources: dict | None = None,  # ruff:ignore[unused-function-parameter]
+    gpu: bool = False,  # ruff:ignore[unused-function-parameter]
+    tier: str | None = None,  # ruff:ignore[unused-function-parameter]
 ) -> str:
     """Create a mock notebook pod."""
     logger.debug("Mock creating notebook pod %s for experiment %s", name, experiment_id)
@@ -267,7 +267,7 @@ def _delete_pod(name: str) -> None:
     demo_state.notebook_started_at.pop(experiment_id, None)
 
 
-def _create_service(name: str, target_name: str, target_uid: str) -> None:  # ruff:ignore[unused-function-argument]
+def _create_service(name: str, target_name: str, target_uid: str) -> None:  # ruff:ignore[unused-function-parameter]
     """Create a mock service (no-op)."""
     logger.debug("Mock creating service %s", name)
 
@@ -279,10 +279,10 @@ def _delete_service(name: str) -> None:
 
 def _create_job(
     name: str,
-    image: str,  # ruff:ignore[unused-function-argument]
+    image: str,  # ruff:ignore[unused-function-parameter]
     experiment_id: str,
     command: str,
-    resources: dict | None = None,  # ruff:ignore[unused-function-argument]
+    resources: dict | None = None,  # ruff:ignore[unused-function-parameter]
 ) -> None:
     """Create a mock analysis job."""
     # Extract the mwf analysis name from the "-i <name>" flag at the end of the command
@@ -330,7 +330,7 @@ def _delete_job(name: str) -> None:
     demo_state.analysis_jobs.pop(name, None)
 
 
-def _get_job_logs(name: str, tail_lines: int = 200) -> str:  # ruff:ignore[unused-function-argument]
+def _get_job_logs(name: str, tail_lines: int = 200) -> str:  # ruff:ignore[unused-function-parameter]
     """
     Get mock job logs.
 
@@ -412,10 +412,10 @@ class DemoK8sClient(K8sClient):
 
     async def check_quota_headroom(
         self,
-        cpu_request: int,  # ruff:ignore[unused-method-argument]
-        memory_request: int,  # ruff:ignore[unused-method-argument]
-        cpu_limit: int = 0,  # ruff:ignore[unused-method-argument]
-        memory_limit: int = 0,  # ruff:ignore[unused-method-argument]
+        cpu_request: int,  # ruff:ignore[unused-method-parameter]
+        memory_request: int,  # ruff:ignore[unused-method-parameter]
+        cpu_limit: int = 0,  # ruff:ignore[unused-method-parameter]
+        memory_limit: int = 0,  # ruff:ignore[unused-method-parameter]
     ) -> str | None:
         """Report quota headroom: the demo namespace never runs out."""
         return None
@@ -424,7 +424,7 @@ class DemoK8sClient(K8sClient):
         """Count the running demo notebooks."""
         return sum(1 for status in demo_state.notebook_status.values() if status == PodStatus.RUNNING)
 
-    async def ping_resource(self, resource_type: str, name: str) -> bool:  # ruff:ignore[unused-method-argument]
+    async def ping_resource(self, resource_type: str, name: str) -> bool:  # ruff:ignore[unused-method-parameter]
         """Report every resource as existing."""
         return True
 
@@ -434,8 +434,8 @@ class DemoK8sClient(K8sClient):
 
     async def wait_for_pod_admission(
         self,
-        label_selector: str,  # ruff:ignore[unused-method-argument]
-        max_wait: int = 30,  # ruff:ignore[unused-method-argument]
+        label_selector: str,  # ruff:ignore[unused-method-parameter]
+        max_wait: int = 30,  # ruff:ignore[unused-method-parameter]
     ) -> bool:
         """Admit worker pods at once."""
         return True
@@ -451,9 +451,9 @@ class DemoK8sClient(K8sClient):
 
     async def wait_for_resource_absence(
         self,
-        resource_type: str,  # ruff:ignore[unused-method-argument]
-        name: str,  # ruff:ignore[unused-method-argument]
-        max_wait: int = 30,  # ruff:ignore[unused-method-argument]
+        resource_type: str,  # ruff:ignore[unused-method-parameter]
+        name: str,  # ruff:ignore[unused-method-parameter]
+        max_wait: int = 30,  # ruff:ignore[unused-method-parameter]
     ) -> bool:
         """Report deleted resources as gone at once."""
         return True
