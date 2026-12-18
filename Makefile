@@ -79,7 +79,7 @@ validate-charts: ## Lint and template all charts for every environment. Requires
 		yq -p json -o json -e '.panels' "$$dashboard" >/dev/null || { echo "invalid dashboard: $$dashboard" >&2; exit 1; }; \
 	done
 	$(MAKE) -C helm update-deps ENV=dev IMAGE_TAG=dev
-	@for env in dev prod edc; do \
+	@for env in dev prod edc edc-dev edc-prod; do \
 		$(MAKE) -C helm render ENV=$$env IMAGE_TAG=dev; \
 		helm template mddash helm/charts/mddash -f helm/charts/mddash/values.yaml >/dev/null; \
 	done
