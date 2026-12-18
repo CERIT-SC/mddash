@@ -30,22 +30,22 @@ select = [
     "ASYNC",    # flake8-async — detects blocking calls (sleep, open, subprocess) inside async functions
 ]
 ignore = [
-    "missing-blank-line-after-last-section",    # prefer compact docstrings
-    "multi-line-summary-first-line",    # use D213 style: summary on first line
+    "missing-blank-line-after-last-docstring-section",    # prefer compact docstrings
+    "multiline-docstring-summary-on-separate-line",    # use D213 style: summary on first line
     "undocumented-public-module",    # too noisy for service code
     "undocumented-public-package",    # too noisy for service code
     "undocumented-magic-method",    # docstrings on __str__, __dict__, etc. add noise without value
-    "incorrect-blank-line-before-class",    # conflicts with D211
+    "incorrect-blank-line-before-class-docstring",    # conflicts with D211
     "logging-f-string",    # prefer readability over lazy evaluation
-    "too-many-arguments",    # Flask view functions and constructors often need many params
+    "too-many-parameters",    # Flask view functions and constructors often need many params
     "too-many-statements",    # complex route handlers shouldn't be force-split artificially
     "too-many-return-statements",    # guard clauses produce many early returns by design
-    "too-many-positional-arguments",    # Flask view functions often have many path/query parameters
-    "no-self-use",    # keep instance methods for consistent API surface and mock-ability in tests
+    "too-many-positional-parameters",    # Flask view functions often have many path/query parameters
+    "unused-self",    # keep instance methods for consistent API surface and mock-ability in tests
     "too-many-statements-in-try-clause",    # complex handlers shouldn't be force-split artificially
     "undocumented-public-function",    # test functions don't need docstrings, descriptive names suffice
-    "docstring-missing-returns",    # Returns: sections restate type annotations — one-line docstrings suffice
-    "docstring-missing-exception",    # Raises: sections restate raise statements — one-line docstrings suffice
+    "missing-docstring-returns-section",    # Returns: sections restate type annotations — one-line docstrings suffice
+    "undocumented-raised-exception",    # Raises: sections restate raise statements — one-line docstrings suffice
 ]
 
 [lint.per-file-ignores]
@@ -58,12 +58,12 @@ ignore = [
     "DOC",    # test functions don't need docstring content validation
     "import-private-name",    # tests validate private helpers directly
     "float-equality-comparison",    # exact parsed benchmark values are deterministic
-    "invalid-function-name",    # test names preserve case-sensitive command-line flags
+    "non-lowercase-function-name",    # test names preserve case-sensitive command-line flags
     "compare-to-empty-string",    # explicit empty-string comparisons are clearer in assertions
     "PTH",    # os.path is fine in test fixtures
     "magic-value-comparison",    # literal values in assertions are clearer than constants
     "typing-only-standard-library-import",    # inline imports in tests are intentional
-    "too-many-arguments",    # mock decorators inflate parameter counts
+    "too-many-parameters",    # mock decorators inflate parameter counts
     "private-member-access",    # tests routinely access private members
     "import-outside-top-level",    # deferred imports avoid import-order side effects in tests
 ]

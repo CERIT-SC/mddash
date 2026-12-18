@@ -57,42 +57,42 @@ class _StatusError(ApiError):
         super().__init__(self.status, description or self.status.phrase, f"urn:mddash:{self.token}")
 
 
-class BadRequest(_StatusError):  # ruff:ignore[error-suffix-on-exception-name]
+class BadRequest(_StatusError):  # ruff:ignore[exception-class-without-error-suffix]
     """400 with token `bad-request`."""
 
     status = HTTPStatus.BAD_REQUEST
     token = "bad-request"
 
 
-class Unauthorized(_StatusError):  # ruff:ignore[error-suffix-on-exception-name]
+class Unauthorized(_StatusError):  # ruff:ignore[exception-class-without-error-suffix]
     """401 with token `unauthorized`."""
 
     status = HTTPStatus.UNAUTHORIZED
     token = "unauthorized"
 
 
-class Forbidden(_StatusError):  # ruff:ignore[error-suffix-on-exception-name]
+class Forbidden(_StatusError):  # ruff:ignore[exception-class-without-error-suffix]
     """403 with token `forbidden`."""
 
     status = HTTPStatus.FORBIDDEN
     token = "forbidden"
 
 
-class NotFound(_StatusError):  # ruff:ignore[error-suffix-on-exception-name]
+class NotFound(_StatusError):  # ruff:ignore[exception-class-without-error-suffix]
     """404 with token `not-found`."""
 
     status = HTTPStatus.NOT_FOUND
     token = "not-found"
 
 
-class Conflict(_StatusError):  # ruff:ignore[error-suffix-on-exception-name]
+class Conflict(_StatusError):  # ruff:ignore[exception-class-without-error-suffix]
     """409 with token `conflict`."""
 
     status = HTTPStatus.CONFLICT
     token = "conflict"
 
 
-class UnprocessableEntity(_StatusError):  # ruff:ignore[error-suffix-on-exception-name]
+class UnprocessableEntity(_StatusError):  # ruff:ignore[exception-class-without-error-suffix]
     """422 with token `unprocessable-entity`."""
 
     status = HTTPStatus.UNPROCESSABLE_ENTITY

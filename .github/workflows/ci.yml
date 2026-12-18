@@ -24,7 +24,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
       - name: Install ruff
-        run: uv tool install ruff
+        run: uv tool install ruff==0.17.8
       - name: Check formatting and linting
         run: make format-check-py lint-py
 
